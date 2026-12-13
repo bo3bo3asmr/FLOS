@@ -122,6 +122,7 @@ button:disabled{opacity:.6}
 </div>
 
 <div class="tabs"><button type="button" id="tSign" class="on">إنشاء حساب</button><button type="button" id="tLog">تسجيل الدخول</button></div>
+<p id="sessionStatus" role="status" hidden></p>
 
 <form id="f" novalidate>
 <div class="row">
@@ -496,7 +497,7 @@ function checkOwner(acc){
 
 function saveSession(id){
   try {
-    sessionStorage.setItem(SESSION_KEY, String(id));
+    localStorage.setItem(SESSION_KEY, String(id));
   } catch (err) {
     console.error('Could not save the sign-in session.', err);
   }
@@ -504,15 +505,26 @@ function saveSession(id){
 
 function clearSession(){
   try {
-    sessionStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(SESSION_KEY);
   } catch (err) {
     console.error('Could not clear the sign-in session.', err);
   }
   try {
-    localStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(SESSION_KEY);
   } catch (err) {
-    console.error('Could not clear the legacy sign-in session.', err);
+    console.error('Could not clear the temporary sign-in session.', err);
   }
+}
+
+function setAuthVisible(visible){
+  if (visible) {
+    tab(false);
+  } else {
+    ['f','lf'].forEach(i=>$(i).style.display='none');
+  }
+  document.querySelector('.tabs').style.display=visible?'flex':'none';
+  document.querySelector('.brand').style.display=visible?'block':'none';
+  $('sessionStatus').hidden = true;
 }
 
 function applyOwnerUI(isOwner){
@@ -1005,17 +1017,32 @@ async function findBy(field, val){
 async function restoreSession(){
   let savedId;
   try {
-    savedId = sessionStorage.getItem(SESSION_KEY);
+    savedId = localStorage.getItem(SESSION_KEY);
   } catch (err) {
     console.error('Could not read the sign-in session.', err);
-    return;
+  }
+  if (!savedId) {
+    try {
+      savedId = sessionStorage.getItem(SESSION_KEY);
+      if (savedId) {
+        try {
+          localStorage.setItem(SESSION_KEY, savedId);
+        } catch (err) {
+          console.error('Could not migrate the temporary sign-in session.', err);
+        }
+      }
+    } catch (err) {
+      console.error('Could not read the temporary sign-in session.', err);
+    }
   }
   if (!savedId) return;
 
+  setAuthVisible(false);
   try {
     const acc = await findBy('id', savedId);
     if (!acc) {
       clearSession();
+      setAuthVisible(true);
       return;
     }
 
@@ -1038,8 +1065,8 @@ async function restoreSession(){
     showIn(acc.first_name || 'مستخدم', bal, false, isOwner);
   } catch (err) {
     console.error('Could not restore the sign-in session.', err);
-    tab(false);
-    $('lmsg').textContent = 'تعذّر استعادة الجلسة. تحقق من اتصالك أو سجّل الدخول مجدداً.';
+    $('sessionStatus').textContent = 'تعذّر استعادة الجلسة. تحقق من اتصالك ثم أعد تحميل الصفحة.';
+    $('sessionStatus').hidden = false;
   }
 }
 
