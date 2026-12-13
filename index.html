@@ -227,9 +227,15 @@ button:disabled{opacity:.6}
 <div id="dList"></div></div></div>
 <div class="ad" id="wdm" hidden><div class="card">
 <strong data-t="wdT"></strong>
+<label for="wNetwork" data-t="wNetwork"></label>
+<select id="wNetwork" style="width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit">
+<option value="TRC20">TRC20 (TRON)</option><option value="BEP20">BEP20 (BSC)</option><option value="ERC20">ERC20 (Ethereum)</option><option value="Polygon">Polygon</option>
+</select>
+<p class="hint" data-t="wNetworkHint"></p>
 <label for="wAddr" data-t="wAddr"></label><input id="wAddr" dir="ltr" autocomplete="off">
 <label for="wAmt" data-t="wAmt"></label>
 <div class="amt"><input id="wAmt" type="number" inputmode="decimal" step="0.01" min="0" dir="ltr"><button type="button" id="wAll" data-t="wAll"></button></div>
+<p class="hint" id="wLimit"></p>
 <p class="err" id="wErr"></p><p id="wOk"></p>
 <button type="button" id="wSend" data-t="wSend"></button>
 <button type="button" id="wClose" class="link" data-t="wCloseB"></button>
@@ -256,6 +262,8 @@ const ID_COUNTER_KEY = "__FLOS_ID_COUNTER__";
 let ID_COUNTER_ROW = null;
 const REQ_PREFIX_DEP = "__FLOS_REQ_DEP__";
 const REQ_PREFIX_WD = "__FLOS_REQ_WD__";
+const WITHDRAW_COOLDOWN_MS = 5 * 24 * 60 * 60 * 1000;
+const WITHDRAW_TARGET_MS = 24 * 60 * 60 * 1000;
 
 function parseReqPayload(row){
   try {
@@ -286,13 +294,44 @@ async function fetchAllRequests(){
         amount: p && Number.isFinite(Number(p.amount)) ? Math.round(Number(p.amount) * 1000) / 1000 : (Number(row.balance) || 0),
         txHash: (p && p.txHash) || '',
         address: (p && p.address) || '',
+        network: (p && p.network) || '',
         status: (p && p.status) || 'pending',
-        createdAt: (p && p.createdAt) || (row.created_at || '').slice(0, 19).replace('T', ' ')
+        createdAt: (p && p.createdAt) || row.created_at || '',
+        approvedAt: (p && p.approvedAt) || ''
       };
     });
   } catch (x) {
     return [];
   }
+}
+
+function timestampMs(value){
+  const text = String(value || '');
+  const utcText = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(text) ? text.replace(' ', 'T') + 'Z' : text;
+  const time = Date.parse(utcText);
+  return Number.isFinite(time) ? time : 0;
+}
+
+async function getWithdrawalWaitMs(){
+  const { data, error } = await sb.from(TABLE)
+    .select('ref_code, created_at')
+    .eq('referred_by', String(CUR.id))
+    .like('first_name', `${REQ_PREFIX_WD}%`);
+  if (error) throw error;
+  const latestApproval = (data || []).reduce((latest, row) => {
+    const payload = parseReqPayload(row);
+    if (!payload || payload.status !== 'approved') return latest;
+    return Math.max(latest, timestampMs(payload.approvedAt || payload.createdAt || row.created_at));
+  }, 0);
+  return latestApproval ? Math.max(0, latestApproval + WITHDRAW_COOLDOWN_MS - Date.now()) : 0;
+}
+
+function formatWithdrawalWait(ms){
+  const hoursLeft = Math.ceil(ms / 3600000);
+  const days = Math.floor(hoursLeft / 24);
+  const hours = hoursLeft % 24;
+  const t = T[L];
+  return t.wCooldown + (days ? `${days} ${t.wCooldownDays} ` : '') + `${hours} ${t.wCooldownHours}`;
 }
 
 async function renderUserRequestLists(){
@@ -330,7 +369,7 @@ async function renderUserRequestLists(){
       const title = el('p', 'hint', t.wRecent);
       const items = wds.map(r => {
         const item = el('div', 'mem');
-        const left = el('span', null, r.amount.toFixed(3) + ' USDT • ' + (r.address ? r.address.slice(0, 14) + '…' : ''));
+        const left = el('span', null, r.amount.toFixed(3) + ' USDT • ' + (r.network || '—') + ' • ' + (r.address ? r.address.slice(0, 14) + '…' : ''));
         const right = el('b', null, statusText(r.status));
         item.append(left, right);
         return item;
@@ -367,10 +406,11 @@ const T = {
     adL:'إعلان تجريبي',close:'استلام الربح',comm:'عمولاتك المستحقة',
     vip2T:'الاشتراك الذهبي',vip2D:'ادفع 20 USDT مرة واحدة لتفتح 15 إعلاناً يومياً: 5 إعلانات كل 8 ساعات، بربح 0.20 USDT لكل إعلان (3.00 USDT يومياً)',
     unlock2:'اشترك بـ 20 USDT',vip2On:'اشتراكك الذهبي مفعّل ✓',left:'المتبقي الآن: ',
-    wdT:'طلب سحب',wAddr:'رابط حساب الاستلام',wAmt:'الكمية (USDT)',wAll:'الكل',wSend:'إرسال',wCloseB:'إغلاق',
+    wdT:'طلب سحب',wNetwork:'شبكة السحب',wNetworkHint:'تأكد من اختيار الشبكة المطابقة لعنوان الاستلام. مدة التنفيذ المستهدفة خلال 24 ساعة من إرسال الطلب.',wInterval:'يمكنك طلب السحب مرة كل 5 أيام بعد موافقة آخر طلب.',wAddr:'عنوان الاستلام',wAmt:'الكمية (USDT)',wAll:'الكل',wSend:'إرسال',wCloseB:'إغلاق',
+    wCooldown:'يمكنك تقديم طلب سحب جديد بعد ',wCooldownDays:'يوم',wCooldownHours:'ساعة',wCheckFail:'تعذّر التحقق من مهلة السحب. حاول مرة أخرى لاحقاً.',
     wRecent:'طلباتك الأخيرة',wPend:'قيد المراجعة',wPaid:'تم التحويل',wRej:'مرفوض وأُعيد الرصيد',
     wBadAddr:'أدخل رابط حساب الاستلام',wBadAmt:'أدخل كمية صحيحة',wMore:'الكمية أكبر من رصيدك',
-    wSent:'تم إرسال طلبك وسيراجعه فريق flos',wFail:'تعذّر إرسال الطلب. حاول مرة أخرى.',wN:'طلب سحب',
+    wSent:'تم إرسال طلبك. المدة المستهدفة لمراجعته وتنفيذه خلال 24 ساعة.',wFail:'تعذّر إرسال الطلب. حاول مرة أخرى.',wN:'طلب سحب',
     dpT:'إيداع USDT',dpNet:'أرسل USDT على شبكة BEP20 فقط إلى هذا العنوان:',dCopy:'نسخ العنوان',dpMin:'ملاحظة: أي مبلغ أقل من 10 USDT لن يصل، وأنت المسؤول عن ذلك.',
     dpTx:'رمز المعاملة',dTxHint:'أضفه بعد الإيداع. سيراجعه فريق flos ثم يُضاف الرصيد إلى حسابك.',dBadTx:'أدخل رمز معاملة صحيحاً (يبدأ بـ 0x ويتكون من 66 حرفاً)',
     dDup:'أرسلت رمز المعاملة هذا من قبل',dSent:'تم إرسال رمز المعاملة وسيراجعه فريق flos',dRecent:'طلبات إيداعك الأخيرة',dN:'إيداع',dOkS:'تمت إضافة الرصيد',dRejS:'مرفوض',dClosed:'الإيداع غير متاح حالياً',
@@ -388,10 +428,11 @@ const T = {
     adL:'Sample ad',close:'Collect reward',comm:'Your pending commissions',
     vip2T:'Gold plan',vip2D:'Pay 20 USDT once to unlock 15 ads a day: 5 ads every 8 hours, 0.20 USDT per ad (3.00 USDT a day)',
     unlock2:'Subscribe for 20 USDT',vip2On:'Your Gold plan is active ✓',left:'Left now: ',
-    wdT:'Withdrawal request',wAddr:'Receiving account link',wAmt:'Amount (USDT)',wAll:'All',wSend:'Send',wCloseB:'Close',
+    wdT:'Withdrawal request',wNetwork:'Withdrawal network',wNetworkHint:'Choose the network that matches your receiving address. Target processing time is within 24 hours of submission.',wInterval:'One withdrawal request every 5 days after the previous request is approved.',wAddr:'Receiving address',wAmt:'Amount (USDT)',wAll:'All',wSend:'Send',wCloseB:'Close',
+    wCooldown:'You can request another withdrawal in ',wCooldownDays:'days',wCooldownHours:'hours',wCheckFail:'Could not verify the withdrawal cooldown. Please try again later.',
     wRecent:'Your recent requests',wPend:'Under review',wPaid:'Transferred',wRej:'Rejected, balance returned',
     wBadAddr:'Enter the receiving account link',wBadAmt:'Enter a valid amount',wMore:'Amount is more than your balance',
-    wSent:'Your request was sent and the flos team will review it',wFail:'Could not send the request. Try again.',wN:'Withdrawal',
+    wSent:'Your request was sent. Target review and processing time is within 24 hours.',wFail:'Could not send the request. Try again.',wN:'Withdrawal',
     dpT:'Deposit USDT',dpNet:'Send USDT on the BEP20 network only to this address:',dCopy:'Copy address',dpMin:'Note: any amount below 10 USDT will not arrive, and you are responsible for that.',
     dpTx:'Transaction hash',dTxHint:'Add it after depositing. The flos team will review it and add the balance to your account.',dBadTx:'Enter a valid transaction hash (starts with 0x, 66 characters)',
     dDup:'You already sent this hash',dSent:'Transaction hash sent. The flos team will review it',dRecent:'Your recent deposit requests',dN:'Deposit',dOkS:'Balance added',dRejS:'Rejected',dClosed:'Deposits are not available right now',
@@ -720,8 +761,10 @@ async function loadAdminUsers(){
           amount: finalAmt,
           txHash: req.txHash,
           address: req.address,
+          network: req.network,
           status: nextStatus,
-          createdAt: req.createdAt
+          createdAt: req.createdAt,
+          approvedAt: req.type === 'withdraw' && approve ? new Date().toISOString() : req.approvedAt
         });
         const { error: reqErr } = await sb.from(TABLE)
           .update({ ref_code: updatedPayload, balance: finalAmt })
@@ -768,9 +811,11 @@ async function loadAdminUsers(){
     const wdCards = pendingWds.length ? pendingWds.map(r => {
       const box = el('div', 'urow');
       const top = el('div', 'l');
-      top.append(el('b', null, r.userName + ' (ID: ' + formatDisplayId(r.userId) + ')'), el('b', null, r.amount.toFixed(3) + ' USDT'));
+      top.append(el('b', null, r.userName + ' (ID: ' + formatDisplayId(r.userId) + ')'), el('b', null, r.amount.toFixed(3) + ' USDT • ' + (r.network || '—')));
       const addrEl = el('p', 'hint', 'حساب الاستلام: ' + r.address);
       addrEl.dir = 'ltr';
+      const deadlineMs = timestampMs(r.createdAt) + WITHDRAW_TARGET_MS;
+      const deadline = el('p', 'hint', 'الموعد المستهدف للتنفيذ: ' + (deadlineMs > WITHDRAW_TARGET_MS ? new Date(deadlineMs).toLocaleString('ar') : 'خلال 24 ساعة من الطلب'));
       const act = el('div', 'a');
       const okBtn = el('button', null, 'موافقة');
       okBtn.type = 'button';
@@ -779,7 +824,7 @@ async function loadAdminUsers(){
       noBtn.type = 'button';
       noBtn.onclick = () => resolveRequest(r, false);
       act.append(okBtn, noBtn);
-      box.append(top, addrEl, act);
+      box.append(top, addrEl, deadline, act);
       return box;
     }) : [el('p', 'hint', 'لا توجد طلبات سحب بانتظار التحويل حالياً.')];
     $('aW').replaceChildren(...wdCards);
@@ -921,18 +966,49 @@ $('dSend').onclick = async () => {
   }
 };
 
-$('wd').onclick = () => { $('wErr').textContent = ''; $('wOk').textContent = ''; $('wAddr').value = ''; $('wAmt').value = ''; $('wdm').hidden = false;
-  renderUserRequestLists(); };
+$('wd').onclick = async () => {
+  $('wErr').textContent = ''; $('wOk').textContent = ''; $('wAddr').value = ''; $('wAmt').value = '';
+  $('wLimit').textContent = T[L].wInterval;
+  $('wSend').disabled = true;
+  $('wdm').hidden = false;
+  try {
+    const wait = await getWithdrawalWaitMs();
+    if (wait > 0) {
+      $('wLimit').textContent = formatWithdrawalWait(wait);
+      $('wErr').textContent = '';
+    } else {
+      $('wSend').disabled = false;
+    }
+  } catch (err) {
+    $('wErr').textContent = T[L].wCheckFail;
+  }
+  renderUserRequestLists();
+};
 $('wAll').onclick = () => { $('wAmt').value = CUR.bal; };
 $('wClose').onclick = () => { $('wdm').hidden = true; };
 $('wSend').onclick = async () => {
   const t = T[L], addr = $('wAddr').value.trim(), amt = Math.round(parseFloat($('wAmt').value) * 1000) / 1000;
+  let keepDisabled = false;
   $('wOk').textContent = '';
   if (addr.length < 6) { $('wErr').textContent = t.wBadAddr; return; }
   if (!(amt > 0)) { $('wErr').textContent = t.wBadAmt; return; }
   if (amt > CUR.bal + 1e-9) { $('wErr').textContent = t.wMore; return; }
   $('wErr').textContent = ''; $('wSend').disabled = true;
   try {
+    let wait;
+    try {
+      wait = await getWithdrawalWaitMs();
+    } catch (err) {
+      keepDisabled = true;
+      $('wErr').textContent = t.wCheckFail;
+      return;
+    }
+    if (wait > 0) {
+      keepDisabled = true;
+      $('wLimit').textContent = formatWithdrawalWait(wait);
+      $('wErr').textContent = '';
+      return;
+    }
     const nextBal = Math.round((CUR.bal - amt) * 1000) / 1000;
     const payload = JSON.stringify({
       userId: String(CUR.id),
@@ -941,8 +1017,9 @@ $('wSend').onclick = async () => {
       amount: amt,
       txHash: '',
       address: addr,
+      network: $('wNetwork').value,
       status: 'pending',
-      createdAt: new Date().toISOString().slice(0, 19).replace('T', ' ')
+      createdAt: new Date().toISOString()
     });
     const { error } = await sb.from(TABLE).insert([{
       email_hash: 'req:wd:' + Date.now() + ':' + Math.random().toString(36).slice(2, 7),
@@ -961,7 +1038,7 @@ $('wSend').onclick = async () => {
     $('wOk').textContent = t.wSent;
     await renderUserRequestLists();
   } catch (x) { $('wErr').textContent = t.wFail; }
-  finally { $('wSend').disabled = false; }
+  finally { $('wSend').disabled = keepDisabled; }
 };
 
 $('out').onclick = () => {
