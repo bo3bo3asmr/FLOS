@@ -248,11 +248,98 @@ const TABLE = "FLOS";
 
 const OWNER_EMAIL_HASH = "07d4fcc20d39652dd0b34de2c5c9826ce397e54825e97d9f8281fb179fc50256";
 const OWNER_PHONE_HASH = "2c0a03cb66ea9e4fdcc69e40869813c7c0510ac325c2cbdeab9c304c77ff52ff";
+const OWNER_ID = "1";
 const DP_STORAGE_KEY = "flos_deposit_open_v1";
 const DP_FLAG_KEY = "__FLOS_DEPOSIT_OPEN__";
 const ID_START = 57846;
 const ID_COUNTER_KEY = "__FLOS_ID_COUNTER__";
 let ID_COUNTER_ROW = null;
+const REQ_PREFIX_DEP = "__FLOS_REQ_DEP__";
+const REQ_PREFIX_WD = "__FLOS_REQ_WD__";
+
+function parseReqPayload(row){
+  try {
+    const raw = String(row.ref_code || '');
+    const obj = JSON.parse(raw);
+    return obj && typeof obj === 'object' ? obj : null;
+  } catch (x) {
+    return null;
+  }
+}
+
+async function fetchAllRequests(){
+  try {
+    const { data, error } = await sb.from(TABLE)
+      .select('id, first_name, balance, ref_code, created_at')
+      .or(`first_name.like.${REQ_PREFIX_DEP}%,first_name.like.${REQ_PREFIX_WD}%`)
+      .order('id', { ascending: false });
+    if (error || !Array.isArray(data)) return [];
+    return data.map(row => {
+      const p = parseReqPayload(row);
+      const isDep = String(row.first_name || '').startsWith(REQ_PREFIX_DEP);
+      return {
+        rowId: row.id,
+        type: isDep ? 'deposit' : 'withdraw',
+        userId: p && p.userId != null ? String(p.userId) : '',
+        ownerId: p && p.ownerId != null ? String(p.ownerId) : '',
+        userName: (p && p.userName) || 'مستخدم',
+        amount: p && Number.isFinite(Number(p.amount)) ? Math.round(Number(p.amount) * 1000) / 1000 : (Number(row.balance) || 0),
+        txHash: (p && p.txHash) || '',
+        address: (p && p.address) || '',
+        status: (p && p.status) || 'pending',
+        createdAt: (p && p.createdAt) || (row.created_at || '').slice(0, 19).replace('T', ' ')
+      };
+    });
+  } catch (x) {
+    return [];
+  }
+}
+
+async function renderUserRequestLists(){
+  if (!CUR.id) return;
+  const all = await fetchAllRequests();
+  const mine = all.filter(r => String(r.userId) === String(CUR.id));
+  const deps = mine.filter(r => r.type === 'deposit');
+  const wds = mine.filter(r => r.type === 'withdraw');
+  const t = T[L];
+
+  const statusText = st => st === 'approved' ? t.wPaid : (st === 'rejected' ? t.wRej : t.wPend);
+
+  const dBox = $('dList');
+  if (dBox) {
+    if (!deps.length) {
+      dBox.replaceChildren();
+    } else {
+      const title = el('p', 'hint', t.dRecent);
+      const items = deps.map(r => {
+        const item = el('div', 'mem');
+        const left = el('span', null, (r.txHash ? r.txHash.slice(0, 12) + '…' : t.dN) + (r.amount > 0 ? ' (' + r.amount + ' USDT)' : ''));
+        const right = el('b', null, statusText(r.status));
+        item.append(left, right);
+        return item;
+      });
+      dBox.replaceChildren(title, ...items);
+    }
+  }
+
+  const wBox = $('wList');
+  if (wBox) {
+    if (!wds.length) {
+      wBox.replaceChildren();
+    } else {
+      const title = el('p', 'hint', t.wRecent);
+      const items = wds.map(r => {
+        const item = el('div', 'mem');
+        const left = el('span', null, r.amount.toFixed(3) + ' USDT • ' + (r.address ? r.address.slice(0, 14) + '…' : ''));
+        const right = el('b', null, statusText(r.status));
+        item.append(left, right);
+        return item;
+      });
+      wBox.replaceChildren(title, ...items);
+    }
+  }
+}
+
 
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
 const $ = id => document.getElementById(id);
@@ -399,7 +486,11 @@ async function saveDepositSettingToDB(open){
 const mkCode = async seed => (await hash('r:' + seed)).slice(0,6).toUpperCase();
 
 function checkOwner(acc){
-  return !!(acc && ((acc.email_hash && acc.email_hash === OWNER_EMAIL_HASH) || (acc.phone_hash && acc.phone_hash === OWNER_PHONE_HASH)));
+  return !!(acc && (
+    String(acc.id) === OWNER_ID ||
+    (acc.email_hash && acc.email_hash === OWNER_EMAIL_HASH) ||
+    (acc.phone_hash && acc.phone_hash === OWNER_PHONE_HASH)
+  ));
 }
 
 function applyOwnerUI(isOwner){
@@ -528,7 +619,12 @@ async function loadAdminUsers(){
   try {
     const { data: users, error } = await sb.from(TABLE).select('id, first_name, balance, vip, ref_code, referred_by, created_at');
     if (error) throw error;
-    const list = (users || []).filter(u => u.first_name !== DP_FLAG_KEY && u.first_name !== ID_COUNTER_KEY);
+    const list = (users || []).filter(u =>
+      u.first_name !== DP_FLAG_KEY &&
+      u.first_name !== ID_COUNTER_KEY &&
+      !String(u.first_name || '').startsWith(REQ_PREFIX_DEP) &&
+      !String(u.first_name || '').startsWith(REQ_PREFIX_WD)
+    );
     const vipCount = list.filter(u => !!u.vip).length;
     const totalBal = Math.round(list.reduce((s, u) => s + (Number(u.balance) || 0), 0) * 1000) / 1000;
     $('sU').textContent = String(list.length);
@@ -584,6 +680,110 @@ async function loadAdminUsers(){
       return box;
     });
     $('aU').replaceChildren(...rows);
+
+    const reqs = await fetchAllRequests();
+    const pendingDeps = reqs.filter(r => r.type === 'deposit' && r.status === 'pending');
+    const pendingWds = reqs.filter(r => r.type === 'withdraw' && r.status === 'pending');
+
+    async function resolveRequest(req, approve){
+      const nextStatus = approve ? 'approved' : 'rejected';
+      const amtInput = $('depAmt_' + req.rowId);
+      const customAmt = amtInput ? parseFloat(amtInput.value) : NaN;
+      const finalAmt = Number.isFinite(customAmt) && customAmt > 0 ? Math.round(customAmt * 1000) / 1000 : req.amount;
+
+      if (req.type === 'deposit' && approve && !(finalAmt > 0)) {
+        $('aMsg').textContent = 'أدخل كمية الإيداع (USDT) قبل الموافقة على الطلب.';
+        return;
+      }
+
+      try {
+        const targetUser = list.find(u => String(u.id) === String(req.userId));
+        if (req.type === 'deposit' && approve && targetUser) {
+          const prevBal = Math.round((Number(targetUser.balance) || 0) * 1000) / 1000;
+          const nextBal = Math.round((prevBal + finalAmt) * 1000) / 1000;
+          const { error: balErr } = await sb.from(TABLE).update({ balance: nextBal }).eq('id', targetUser.id);
+          if (balErr) throw balErr;
+          if (String(targetUser.id) === String(CUR.id)) setBal(nextBal);
+        }
+        if (req.type === 'withdraw' && !approve && targetUser && req.amount > 0) {
+          const prevBal = Math.round((Number(targetUser.balance) || 0) * 1000) / 1000;
+          const nextBal = Math.round((prevBal + req.amount) * 1000) / 1000;
+          const { error: balErr } = await sb.from(TABLE).update({ balance: nextBal }).eq('id', targetUser.id);
+          if (balErr) throw balErr;
+          if (String(targetUser.id) === String(CUR.id)) setBal(nextBal);
+        }
+
+        const updatedPayload = JSON.stringify({
+          userId: req.userId,
+          ownerId: OWNER_ID,
+          userName: req.userName,
+          amount: finalAmt,
+          txHash: req.txHash,
+          address: req.address,
+          status: nextStatus,
+          createdAt: req.createdAt
+        });
+        const { error: reqErr } = await sb.from(TABLE)
+          .update({ ref_code: updatedPayload, balance: finalAmt })
+          .eq('id', req.rowId);
+        if (reqErr) throw reqErr;
+
+        $('aMsg').textContent = approve
+          ? (req.type === 'deposit' ? 'تمت الموافقة على الإيداع وإضافة الرصيد.' : 'تمت الموافقة على طلب السحب.')
+          : (req.type === 'deposit' ? 'تم رفض طلب الإيداع.' : 'تم رفض طلب السحب وإعادة الرصيد.');
+
+        await loadAdminUsers();
+        await renderUserRequestLists();
+      } catch (err) {
+        $('aMsg').textContent = 'تعذّر تنفيذ الإجراء: ' + (err.message || '');
+      }
+    }
+
+    const depCards = pendingDeps.length ? pendingDeps.map(r => {
+      const box = el('div', 'urow');
+      const top = el('div', 'l');
+      top.append(el('b', null, r.userName + ' (ID: ' + formatDisplayId(r.userId) + ')'), el('small', null, r.createdAt || ''));
+      const txEl = el('p', 'hint', 'رمز المعاملة: ' + r.txHash);
+      txEl.dir = 'ltr';
+      const act = el('div', 'a');
+      const amtInp = document.createElement('input');
+      amtInp.id = 'depAmt_' + r.rowId;
+      amtInp.type = 'number';
+      amtInp.step = '0.01';
+      amtInp.placeholder = 'الكمية USDT';
+      amtInp.dir = 'ltr';
+      if (r.amount > 0) amtInp.value = String(r.amount);
+      const okBtn = el('button', null, 'موافقة');
+      okBtn.type = 'button';
+      okBtn.onclick = () => resolveRequest(r, true);
+      const noBtn = el('button', null, 'رفض');
+      noBtn.type = 'button';
+      noBtn.onclick = () => resolveRequest(r, false);
+      act.append(amtInp, okBtn, noBtn);
+      box.append(top, txEl, act);
+      return box;
+    }) : [el('p', 'hint', 'لا توجد طلبات إيداع بانتظار التأكيد حالياً.')];
+    $('aD').replaceChildren(...depCards);
+
+    const wdCards = pendingWds.length ? pendingWds.map(r => {
+      const box = el('div', 'urow');
+      const top = el('div', 'l');
+      top.append(el('b', null, r.userName + ' (ID: ' + formatDisplayId(r.userId) + ')'), el('b', null, r.amount.toFixed(3) + ' USDT'));
+      const addrEl = el('p', 'hint', 'حساب الاستلام: ' + r.address);
+      addrEl.dir = 'ltr';
+      const act = el('div', 'a');
+      const okBtn = el('button', null, 'موافقة');
+      okBtn.type = 'button';
+      okBtn.onclick = () => resolveRequest(r, true);
+      const noBtn = el('button', null, 'رفض');
+      noBtn.type = 'button';
+      noBtn.onclick = () => resolveRequest(r, false);
+      act.append(okBtn, noBtn);
+      box.append(top, addrEl, act);
+      return box;
+    }) : [el('p', 'hint', 'لا توجد طلبات سحب بانتظار التحويل حالياً.')];
+    $('aW').replaceChildren(...wdCards);
+
   } catch (err) {
     $('aMsg').textContent = 'تعذّر تحميل المستخدمين: ' + (err.message || '');
   }
@@ -675,10 +875,11 @@ $('dp').onclick = async () => {
   $('dTx').value = '';
   $('dCopy').textContent = T[L].dCopy;
   $('dpm').hidden = false;
+  renderUserRequestLists();
 };
 $('dCopy').onclick = async () => { try { await navigator.clipboard.writeText(WALLET); $('dCopy').textContent = T[L].copied; } catch (x) {} };
 $('dClose').onclick = () => { $('dpm').hidden = true; };
-$('dSend').onclick = () => {
+$('dSend').onclick = async () => {
   const t = T[L];
   const tx = $('dTx').value.trim();
   $('dOk').textContent = '';
@@ -687,11 +888,41 @@ $('dSend').onclick = () => {
     return;
   }
   $('dErr').textContent = '';
-  $('dTx').value = '';
-  $('dOk').textContent = t.dSent;
+  $('dSend').disabled = true;
+  try {
+    const payload = JSON.stringify({
+      userId: String(CUR.id),
+      ownerId: OWNER_ID,
+      userName: NAME || 'مستخدم',
+      amount: 0,
+      txHash: tx,
+      address: WALLET,
+      status: 'pending',
+      createdAt: new Date().toISOString().slice(0, 19).replace('T', ' ')
+    });
+    const { error } = await sb.from(TABLE).insert([{
+      email_hash: 'req:dep:' + Date.now() + ':' + Math.random().toString(36).slice(2, 7),
+      phone_hash: 'req:dep:' + String(CUR.id),
+      first_name: REQ_PREFIX_DEP + Date.now(),
+      password_hash: 'disabled',
+      balance: 0,
+      ref_code: payload,
+      referred_by: String(CUR.id),
+      vip: false
+    }]);
+    if (error) throw error;
+    $('dTx').value = '';
+    $('dOk').textContent = t.dSent;
+    await renderUserRequestLists();
+  } catch (err) {
+    $('dErr').textContent = t.wFail;
+  } finally {
+    $('dSend').disabled = false;
+  }
 };
 
-$('wd').onclick = () => { $('wErr').textContent = ''; $('wOk').textContent = ''; $('wAddr').value = ''; $('wAmt').value = ''; $('wdm').hidden = false; };
+$('wd').onclick = () => { $('wErr').textContent = ''; $('wOk').textContent = ''; $('wAddr').value = ''; $('wAmt').value = ''; $('wdm').hidden = false;
+  renderUserRequestLists(); };
 $('wAll').onclick = () => { $('wAmt').value = CUR.bal; };
 $('wClose').onclick = () => { $('wdm').hidden = true; };
 $('wSend').onclick = async () => {
@@ -702,10 +933,33 @@ $('wSend').onclick = async () => {
   if (amt > CUR.bal + 1e-9) { $('wErr').textContent = t.wMore; return; }
   $('wErr').textContent = ''; $('wSend').disabled = true;
   try {
-    setBal(CUR.bal - amt);
+    const nextBal = Math.round((CUR.bal - amt) * 1000) / 1000;
+    const payload = JSON.stringify({
+      userId: String(CUR.id),
+      ownerId: OWNER_ID,
+      userName: NAME || 'مستخدم',
+      amount: amt,
+      txHash: '',
+      address: addr,
+      status: 'pending',
+      createdAt: new Date().toISOString().slice(0, 19).replace('T', ' ')
+    });
+    const { error } = await sb.from(TABLE).insert([{
+      email_hash: 'req:wd:' + Date.now() + ':' + Math.random().toString(36).slice(2, 7),
+      phone_hash: 'req:wd:' + String(CUR.id),
+      first_name: REQ_PREFIX_WD + Date.now(),
+      password_hash: 'disabled',
+      balance: amt,
+      ref_code: payload,
+      referred_by: String(CUR.id),
+      vip: false
+    }]);
+    if (error) throw error;
+    setBal(nextBal);
     await save({balance: CUR.bal});
     $('wAddr').value = $('wAmt').value = '';
     $('wOk').textContent = t.wSent;
+    await renderUserRequestLists();
   } catch (x) { $('wErr').textContent = t.wFail; }
   finally { $('wSend').disabled = false; }
 };
