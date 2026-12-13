@@ -249,6 +249,7 @@ const TABLE = "FLOS";
 const OWNER_EMAIL_HASH = "07d4fcc20d39652dd0b34de2c5c9826ce397e54825e97d9f8281fb179fc50256";
 const OWNER_PHONE_HASH = "2c0a03cb66ea9e4fdcc69e40869813c7c0510ac325c2cbdeab9c304c77ff52ff";
 const OWNER_ID = "1";
+const SESSION_KEY = "flos_uid";
 const DP_STORAGE_KEY = "flos_deposit_open_v1";
 const DP_FLAG_KEY = "__FLOS_DEPOSIT_OPEN__";
 const ID_START = 57846;
@@ -491,6 +492,27 @@ function checkOwner(acc){
     (acc.email_hash && acc.email_hash === OWNER_EMAIL_HASH) ||
     (acc.phone_hash && acc.phone_hash === OWNER_PHONE_HASH)
   ));
+}
+
+function saveSession(id){
+  try {
+    sessionStorage.setItem(SESSION_KEY, String(id));
+  } catch (err) {
+    console.error('Could not save the sign-in session.', err);
+  }
+}
+
+function clearSession(){
+  try {
+    sessionStorage.removeItem(SESSION_KEY);
+  } catch (err) {
+    console.error('Could not clear the sign-in session.', err);
+  }
+  try {
+    localStorage.removeItem(SESSION_KEY);
+  } catch (err) {
+    console.error('Could not clear the legacy sign-in session.', err);
+  }
 }
 
 function applyOwnerUI(isOwner){
@@ -965,7 +987,7 @@ $('wSend').onclick = async () => {
 };
 
 $('out').onclick = () => {
-  try { localStorage.removeItem('flos_uid'); } catch (x) {}
+  clearSession();
   applyOwnerUI(false);
   $('aBody').hidden = true;
   $('aGate').hidden = false;
@@ -978,6 +1000,47 @@ async function findBy(field, val){
   const { data, error } = await sb.from(TABLE).select('*').eq(field, val).limit(1);
   if (error) throw error;
   return data && data.length ? data[0] : null;
+}
+
+async function restoreSession(){
+  let savedId;
+  try {
+    savedId = sessionStorage.getItem(SESSION_KEY);
+  } catch (err) {
+    console.error('Could not read the sign-in session.', err);
+    return;
+  }
+  if (!savedId) return;
+
+  try {
+    const acc = await findBy('id', savedId);
+    if (!acc) {
+      clearSession();
+      return;
+    }
+
+    const bal = Math.round((Number(acc.balance) || 0) * 1000) / 1000;
+    const rc = acc.ref_code || await mkCode(String(acc.id));
+    const isOwner = checkOwner(acc);
+    CUR = {
+      id: acc.id,
+      code: rc,
+      bal,
+      vip: !!acc.vip,
+      lvl: acc.vip ? 1 : 0,
+      lastAd: 0,
+      winStart: 0,
+      winCount: 0,
+      adViews: 0,
+      ref: acc.referred_by || null,
+      isOwner
+    };
+    showIn(acc.first_name || 'مستخدم', bal, false, isOwner);
+  } catch (err) {
+    console.error('Could not restore the sign-in session.', err);
+    tab(false);
+    $('lmsg').textContent = 'تعذّر استعادة الجلسة. تحقق من اتصالك أو سجّل الدخول مجدداً.';
+  }
 }
 
 function validate(){
@@ -1098,6 +1161,7 @@ $('f').addEventListener('submit', async e => {
     const isOwner = checkOwner(inserted);
     $('f').reset(); $('msg').textContent = '';
     CUR = {id: inserted.id, code: rc, bal: 0.2, vip: false, lvl: 0, lastAd: 0, winStart: 0, winCount: 0, adViews: 0, ref: inv, isOwner};
+    saveSession(inserted.id);
     showIn(first, 0.2, true, isOwner);
   } catch (err) {
     console.error(err);
@@ -1144,6 +1208,7 @@ $('lf').addEventListener('submit', async e => {
     if (!acc.ref_code) {
       try { await sb.from(TABLE).update({ref_code: rc}).eq('id', acc.id); } catch (x) {}
     }
+    saveSession(acc.id);
     $('lmsg').textContent = '';
     showIn(acc.first_name || 'مستخدم', bal, false, isOwner);
   } catch (err) {
@@ -1155,5 +1220,6 @@ $('lf').addEventListener('submit', async e => {
 });
 
 syncDepositSettingFromDB();
+restoreSession();
 </script>
 </body></html>
