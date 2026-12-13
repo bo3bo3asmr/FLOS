@@ -844,7 +844,6 @@ $('f').addEventListener('submit', async e => {
     const isOwner = checkOwner(inserted);
     $('f').reset(); $('msg').textContent = '';
     CUR = {id: inserted.id, code: rc, bal: 0.2, vip: false, lvl: 0, lastAd: 0, winStart: 0, winCount: 0, adViews: 0, ref: inv, isOwner};
-    try { localStorage.setItem('flos_uid', String(inserted.id)); } catch (x) {}
     showIn(first, 0.2, true, isOwner);
   } catch (err) {
     console.error(err);
@@ -891,7 +890,6 @@ $('lf').addEventListener('submit', async e => {
     if (!acc.ref_code) {
       try { await sb.from(TABLE).update({ref_code: rc}).eq('id', acc.id); } catch (x) {}
     }
-    try { localStorage.setItem('flos_uid', String(acc.id)); } catch (x) {}
     $('lmsg').textContent = '';
     showIn(acc.first_name || 'مستخدم', bal, false, isOwner);
   } catch (err) {
@@ -903,24 +901,5 @@ $('lf').addEventListener('submit', async e => {
 });
 
 syncDepositSettingFromDB();
-
-(async () => {
-  try {
-    const savedId = localStorage.getItem('flos_uid');
-    if (savedId) {
-      const acc = await findBy('id', savedId);
-      if (acc) {
-        const bal = Math.round((Number(acc.balance) || 0) * 1000) / 1000;
-        const rc = acc.ref_code || await mkCode(String(acc.id));
-        const isOwner = checkOwner(acc);
-        CUR = {
-          id: acc.id, code: rc, bal, vip: !!acc.vip, lvl: acc.vip ? 1 : 0,
-          lastAd: 0, winStart: 0, winCount: 0, adViews: 0, ref: acc.referred_by || null, isOwner
-        };
-        showIn(acc.first_name || 'مستخدم', bal, false, isOwner);
-      }
-    }
-  } catch (x) {}
-})();
 </script>
 </body></html>
