@@ -15,6 +15,7 @@ main{max-width:440px;margin:0 auto;padding:28px 20px 40px}
 .brand svg{width:84px;height:84px}
 .brand h1{margin:4px 0 0;font-size:2.2rem;letter-spacing:.04em;color:var(--plum);font-weight:700;direction:ltr}
 .brand p{margin:0;color:var(--muted)}
+.brand #restoreOut{width:auto;margin-top:8px}
 form,.done{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 label{display:block;font-size:.9rem;margin:12px 0 4px;font-weight:500}
@@ -118,7 +119,8 @@ button:disabled{opacity:.6}
 <path d="M50 70 Q50 86 44 96" stroke="var(--leaf)" stroke-width="4" fill="none" stroke-linecap="round"/>
 </svg>
 <h1>flos</h1>
-<p>أهلاً بك</p>
+<p id="brandGreeting">أهلاً بك</p>
+<button type="button" id="restoreOut" hidden>تسجيل الخروج</button>
 </div>
 
 <div class="tabs"><button type="button" id="tSign" class="on">إنشاء حساب</button><button type="button" id="tLog">تسجيل الدخول</button></div>
@@ -249,6 +251,7 @@ const TABLE = "FLOS";
 const OWNER_EMAIL_HASH = "07d4fcc20d39652dd0b34de2c5c9826ce397e54825e97d9f8281fb179fc50256";
 const OWNER_PHONE_HASH = "2c0a03cb66ea9e4fdcc69e40869813c7c0510ac325c2cbdeab9c304c77ff52ff";
 const OWNER_ID = "1";
+const USER_STORAGE_KEY = "flos_uid";
 const DP_STORAGE_KEY = "flos_deposit_open_v1";
 const DP_FLAG_KEY = "__FLOS_DEPOSIT_OPEN__";
 const ID_START = 57846;
@@ -964,20 +967,72 @@ $('wSend').onclick = async () => {
   finally { $('wSend').disabled = false; }
 };
 
-$('out').onclick = () => {
-  try { localStorage.removeItem('flos_uid'); } catch (x) {}
+function logOut(){
+  try { localStorage.removeItem(USER_STORAGE_KEY); }
+  catch (err) {
+    console.error(err);
+    window.alert('تعذّر حفظ تسجيل الخروج في هذا المتصفح. حاول مرة أخرى.');
+    return;
+  }
   applyOwnerUI(false);
   $('aBody').hidden = true;
   $('aGate').hidden = false;
   $('home').style.display='none'; $('nav').style.display='none'; $('notes').hidden=true; notes=0; L='ar'; render();
   document.querySelector('.tabs').style.display='flex'; document.querySelector('.brand').style.display='block';
+  $('brandGreeting').textContent = 'أهلاً بك';
+  $('restoreOut').hidden = true;
   $('lf').reset(); tab(false);
-};
+}
+$('out').onclick = logOut;
+$('restoreOut').onclick = logOut;
 
 async function findBy(field, val){
   const { data, error } = await sb.from(TABLE).select('*').eq(field, val).limit(1);
   if (error) throw error;
   return data && data.length ? data[0] : null;
+}
+
+async function enterAccount(acc, isNew=false){
+  const bal = Math.round((Number(acc.balance) || 0) * 1000) / 1000;
+  const rc = acc.ref_code || await mkCode(String(acc.id));
+  const isOwner = checkOwner(acc);
+  CUR = {
+    id: acc.id,
+    code: rc,
+    bal,
+    vip: !!acc.vip,
+    lvl: acc.vip ? 1 : 0,
+    lastAd: 0,
+    winStart: 0,
+    winCount: 0,
+    adViews: 0,
+    ref: acc.referred_by || null,
+    isOwner
+  };
+  if (!acc.ref_code) {
+    try { await sb.from(TABLE).update({ref_code: rc}).eq('id', acc.id); } catch (x) {}
+  }
+  showIn(acc.first_name || 'مستخدم', bal, isNew, isOwner);
+}
+
+async function restoreSession(){
+  let userId;
+  try { userId = localStorage.getItem(USER_STORAGE_KEY); }
+  catch (err) { console.error(err); return; }
+  if (!userId) return;
+
+  document.querySelector('.tabs').style.display = 'none';
+  $('f').style.display = $('lf').style.display = 'none';
+  $('brandGreeting').textContent = 'جارٍ استعادة جلستك...';
+  try {
+    const acc = await findBy('id', userId);
+    if (!acc) throw new Error('الحساب المحفوظ غير موجود.');
+    await enterAccount(acc);
+  } catch (err) {
+    console.error(err);
+    $('brandGreeting').textContent = 'تعذّرت استعادة الجلسة. تحقق من الاتصال أو سجّل الخروج لإعادة الدخول.';
+    $('restoreOut').hidden = false;
+  }
 }
 
 function validate(){
@@ -1095,10 +1150,9 @@ $('f').addEventListener('submit', async e => {
 
     if (error) throw error;
 
-    const isOwner = checkOwner(inserted);
     $('f').reset(); $('msg').textContent = '';
-    CUR = {id: inserted.id, code: rc, bal: 0.2, vip: false, lvl: 0, lastAd: 0, winStart: 0, winCount: 0, adViews: 0, ref: inv, isOwner};
-    showIn(first, 0.2, true, isOwner);
+    localStorage.setItem(USER_STORAGE_KEY, String(inserted.id));
+    await enterAccount(inserted, true);
   } catch (err) {
     console.error(err);
     $('msg').textContent = 'تعذّر حفظ الحساب الآن: ' + (err.message || 'تحقق من اتصالك وحاول مرة أخرى.');
@@ -1125,27 +1179,9 @@ $('lf').addEventListener('submit', async e => {
       return;
     }
 
-    const bal = Math.round((Number(acc.balance) || 0) * 1000) / 1000;
-    const rc = acc.ref_code || await mkCode(String(acc.id));
-    const isOwner = checkOwner(acc);
-    CUR = {
-      id: acc.id,
-      code: rc,
-      bal,
-      vip: !!acc.vip,
-      lvl: acc.vip ? 1 : 0,
-      lastAd: 0,
-      winStart: 0,
-      winCount: 0,
-      adViews: 0,
-      ref: acc.referred_by || null,
-      isOwner
-    };
-    if (!acc.ref_code) {
-      try { await sb.from(TABLE).update({ref_code: rc}).eq('id', acc.id); } catch (x) {}
-    }
+    localStorage.setItem(USER_STORAGE_KEY, String(acc.id));
     $('lmsg').textContent = '';
-    showIn(acc.first_name || 'مستخدم', bal, false, isOwner);
+    await enterAccount(acc);
   } catch (err) {
     console.error(err);
     $('lmsg').textContent = 'تعذّر تسجيل الدخول الآن: ' + (err.message || 'حاول مرة أخرى.');
@@ -1154,6 +1190,7 @@ $('lf').addEventListener('submit', async e => {
   }
 });
 
+restoreSession();
 syncDepositSettingFromDB();
 </script>
 </body></html>
