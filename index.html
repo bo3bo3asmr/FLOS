@@ -347,7 +347,14 @@ document.documentElement.lang='ar';document.documentElement.dir='rtl';
 const $ = id => document.getElementById(id);
 const setErr = (id, t) => { const el = $(id); el.classList.toggle('bad', !!t);
   let p = el.nextElementSibling; while (p && !p.classList.contains('err')) p = p.nextElementSibling; p.textContent = t || ''; return !t; };
-const normPhone = p => p.replace(/[\s-]/g,'').replace(/^00/,'+');
+const westernDigits = p => p.replace(/[٠-٩۰-۹]/g, d => String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(d) % 10));
+const legacyNormPhone = p => westernDigits(p).replace(/[\s()-]/g,'').replace(/^00/,'+');
+const normPhone = p => {
+  const phone = legacyNormPhone(p);
+  if (/^09[0-9]{8}$/.test(phone)) return '+963' + phone.slice(1);
+  if (/^\+?9639[0-9]{8}$/.test(phone)) return '+' + phone.replace(/^\+/, '');
+  return phone;
+};
 const normEmail = e => e.trim().toLowerCase();
 async function hash(t){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
@@ -1088,7 +1095,7 @@ async function restoreSession(){
 function validate(){
   const v = id => $(id).value.trim(); let ok = true;
   ['first','father','family'].forEach(id => { ok = setErr(id, v(id).length<2 ? 'هذا الحقل مطلوب' : '') && ok; });
-  ok = setErr('phone', /^\+?[0-9]{8,15}$/.test(normPhone(v('phone'))) ? '' : 'أدخل رقم هاتف صحيحاً') && ok;
+  ok = setErr('phone', /^\+9639[0-9]{8}$/.test(normPhone(v('phone'))) ? '' : 'أدخل رقم موبايل سوري صحيحاً بصيغة 09xxxxxxxx أو +9639xxxxxxxx') && ok;
   ok = setErr('email', /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('email')) ? '' : 'أدخل بريداً إلكترونياً صحيحاً') && ok;
   const d = v('dob');
   ok = setErr('dob', !d ? 'أدخل تاريخ ميلادك' : age(d)<18 ? 'يجب أن يكون عمرك 18 سنة أو أكثر' : '') && ok;
@@ -1166,10 +1173,15 @@ $('f').addEventListener('submit', async e => {
   $('btn').disabled = true; $('msg').textContent = 'جارٍ التحقق…';
   try {
     const eh = await hash('e:' + normEmail($('email').value));
+    const phoneValues = [...new Set([normPhone($('phone').value), legacyNormPhone($('phone').value)])];
+    let phoneTaken = false;
+    for (const phone of phoneValues) {
+      if (await findBy('phone_hash', await hash('p:' + phone))) phoneTaken = true;
+    }
     const ph = await hash('p:' + normPhone($('phone').value));
     let taken = false;
     if (await findBy('email_hash', eh)) taken = setErr('email','هذا البريد مسجّل بحساب سابق، سجّل الدخول بدلاً من ذلك') || true;
-    if (await findBy('phone_hash', ph)) taken = setErr('phone','هذا الرقم مسجّل بحساب سابق، سجّل الدخول بدلاً من ذلك') || true;
+    if (phoneTaken) taken = setErr('phone','هذا الرقم مسجّل بحساب سابق، سجّل الدخول بدلاً من ذلك') || true;
     if (taken) { $('msg').textContent = ''; return; }
 
     let inv = null;
@@ -1218,8 +1230,16 @@ $('lf').addEventListener('submit', async e => {
   $('lbtn').disabled = true; $('lmsg').textContent = 'جارٍ التحقق…';
   try {
     const isMail = id.includes('@');
-    const hVal = await hash(isMail ? 'e:' + normEmail(id) : 'p:' + normPhone(id));
-    const acc = await findBy(isMail ? 'email_hash' : 'phone_hash', hVal);
+    let acc;
+    if (isMail) {
+      acc = await findBy('email_hash', await hash('e:' + normEmail(id)));
+    } else {
+      const phoneValues = [...new Set([normPhone(id), legacyNormPhone(id)])];
+      for (const phone of phoneValues) {
+        acc = await findBy('phone_hash', await hash('p:' + phone));
+        if (acc) break;
+      }
+    }
     if (!acc) { $('lmsg').textContent = 'لا يوجد حساب بهذه البيانات. أنشئ حساباً جديداً.'; return; }
 
     const pwHash = await hash(pw);
