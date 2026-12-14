@@ -158,8 +158,10 @@ button:disabled{opacity:.6}
 <div class="bal"><div><small id="balL">رصيدك</small><strong id="balV">0.00</strong><span>USDT</span></div></div>
 </div>
 <div class="page" id="p-tasks"><h2 data-t="tasks"></h2>
-<div class="empty" id="tLock" data-t="locked"></div>
-<div class="card" id="tCard"><p id="tProg"></p><button type="button" id="watch"></button></div></div>
+<div class="empty" id="tLock">اشترك في أحد مستويات VIP للوصول إلى الاستثمار اليومي.</div>
+<div class="card" id="tCard"><p id="tProg">الاستحقاق اليومي متاح مرة واحدة فقط.</p>
+<p id="investmentStatus" class="hint">تستغرق جلسة الاستثمار 15 ثانية.</p>
+<button type="button" id="watch">ابدأ الاستثمار اليومي</button></div></div>
 <div class="page" id="p-team"><h2 data-t="team"></h2>
 <div class="code"><small data-t="myCode"></small><strong id="myCode"></strong><button type="button" id="cp" data-t="copy"></button></div>
 <p><span data-t="count"></span>: <b id="tc">0</b></p>
@@ -170,10 +172,8 @@ button:disabled{opacity:.6}
 <button type="button" id="tvBtn" data-t="tvBtn" disabled></button><p id="tvMsg"></p></div>
 <div id="teamList"></div><div class="empty" id="teamEmpty" data-t="teamE"></div></div>
 <div class="page" id="p-vip"><h2 data-t="vip"></h2>
-<div class="card"><strong data-t="vipT"></strong><p data-t="vipD"></p><p id="vipSt"></p>
-<button type="button" id="vipBtn" data-t="unlock"></button></div>
-<div class="card"><strong data-t="vip2T"></strong><p data-t="vip2D"></p><p id="vipSt2"></p>
-<button type="button" id="vipBtn2" data-t="unlock2"></button></div></div>
+<p class="hint">مستويات العضوية والأسعار بالدولار USDT. تفاصيل أي عوائد تخضع لشروط البرنامج ومراجعته القانونية والمالية.</p>
+<div id="vipLevels"></div><p id="vipMessage" class="err" role="status"></p></div>
 <div class="page" id="p-me"><h2 data-t="me"></h2>
 <div class="me"><strong id="meName"></strong><p><span data-t="bal"></span>: <span id="meBal" dir="ltr"></span> USDT</p>
 <button type="button" id="out" class="link">تسجيل الخروج</button></div></div>
@@ -234,10 +234,7 @@ button:disabled{opacity:.6}
 <button type="button" id="wSend" data-t="wSend"></button>
 <button type="button" id="wClose" class="link" data-t="wCloseB"></button>
 <div id="wList"></div></div></div>
-<div class="ad" id="ad" hidden><div class="card"><p data-t="adL"></p>
-<img class="adimg" id="adImg" alt="" hidden><strong id="adTitle"></strong>
-<a class="adlink" id="adLink" target="_blank" rel="noopener noreferrer" hidden data-t="adVisit"></a>
-<p class="hint" data-t="adRule"></p><div class="big" id="adN">15</div><button type="button" id="adOk" data-t="close" disabled></button></div></div>
+
 <a class="support-fab" href="https://t.me/ROZ_FLOS" target="_blank" rel="noopener noreferrer" aria-label="خدمة العملاء" title="خدمة العملاء">
   <img src="assets/telegram.svg" alt="" aria-hidden="true">
   <span>خدمة العملاء</span>
@@ -405,7 +402,7 @@ const T = {
     tvT:'Your team\'s ad earnings',tvRule:'You earn 1 cent (0.01 USDT) for every ad that a member you invited directly watches to the end.',tvBtn:'Collect team earnings',
     tvEarn:'Collected so far: ',tvPend:'Available now: ',tvDone:'Your team\'s ad earnings were added to your balance'}};
 
-let CUR = {id:'', code:'', bal:0, vip:false, lvl:0, lastAd:0, winStart:0, winCount:0, adViews:0, ref:null, isOwner:false};
+let CUR = {id:'', code:'', bal:0, vip:false, lvl:-1, lastAd:0, winStart:0, winCount:0, adViews:0, ref:null, isOwner:false};
 let DEPOSIT_OPEN = false;
 let DP_FLAG_ROW = null;
 
@@ -523,61 +520,113 @@ async function save(fields){
   } catch (x) {}
 }
 
-const GAP = 4.8*3600*1000;
-const GAP2 = 8*3600*1000;
-function waitMs(){
-  if (CUR.lvl >= 2) return (Date.now() - CUR.winStart < GAP2 && CUR.winCount >= 5) ? CUR.winStart + GAP2 - Date.now() : 0;
-  return CUR.lastAd + GAP - Date.now();
+// FLOS investment UI. All financial decisions are performed by secured Supabase RPCs.
+const VIP_PRICES = [1,3,5,8,12,18,25,35,48,65,85,110,140,175,215,260,315,375,440,510,585,660,735,810,870,915,950,975,990,997,1000];
+let investmentSessionId = null;
+let investmentTimer = null;
+let investmentSeconds = 15;
+let investmentBusy = false;
+
+function renderVipLevels(){
+  const box = $('vipLevels');
+  if (!box) return;
+  box.replaceChildren();
+  VIP_PRICES.forEach((price, level) => {
+    const card = el('div','card');
+    card.style.marginBottom = '12px';
+    const title = el('strong',null,`VIP ${level}`);
+    const cost = el('p',null,`السعر: ${price.toFixed(2)} USDT`);
+    const calc = el('p',null,`القيمة الحسابية عند نسبة 3.5%: ${(price*0.035).toFixed(3)} USDT يومياً`);
+    const state = el('p','hint',level === Number(CUR.lvl) ? 'مستواك الحالي' : (level < Number(CUR.lvl) ? 'مستوى سابق' : ''));
+    const btn = el('button',null, level <= Number(CUR.lvl) ? 'تم التفعيل أو مستوى سابق' : `الترقية إلى VIP ${level}`);
+    btn.type = 'button';
+    btn.disabled = level <= Number(CUR.lvl);
+    btn.onclick = () => purchaseVipLevel(level);
+    card.append(title,cost,calc,state,btn);
+    box.append(card);
+  });
+}
+
+async function purchaseVipLevel(level){
+  const message = $('vipMessage');
+  message.textContent = '';
+  if (!Number.isInteger(level) || level < 0 || level >= VIP_PRICES.length) return;
+  try {
+    const {data,error} = await sb.rpc('flos_buy_vip',{p_level:level});
+    if (error) throw error;
+    CUR.lvl = Number(data.vip_level);
+    CUR.vip = true;
+    setBal(Number(data.balance));
+    renderVipLevels();
+    renderTasks();
+    message.textContent = `تم تفعيل VIP ${data.vip_level}.`;
+  } catch (err) {
+    message.textContent = 'تعذرت الترقية: ' + (err.message || 'تحقق من تسجيل الدخول وربط الحساب بخدمة المصادقة.');
+  }
 }
 
 function renderTasks(){
-  const t = T[L], v = CUR.lvl > 0;
-  $('vipBtn').style.display = v ? 'none' : 'block';
-  $('vipBtn2').style.display = CUR.lvl >= 2 ? 'none' : 'block';
-  $('vipSt').textContent = CUR.lvl === 1 ? t.vipOn : '';
-  $('vipSt2').textContent = CUR.lvl >= 2 ? t.vip2On : '';
-  $('tLock').style.display = v ? 'none' : 'block';
-  $('tCard').style.display = v ? 'block' : 'none';
-  const left = CUR.lvl >= 2 ? (Date.now() - CUR.winStart < GAP2 ? 5 - CUR.winCount : 5) : null;
-  $('tProg').textContent = t.prog + (left != null ? ' — ' + t.left + left : '');
-  const w = waitMs();
-  $('watch').disabled = w > 0;
-  $('watch').textContent = w > 0 ? t.next + Math.floor(w/3600000) + ':' + String(Math.floor(w%3600000/60000)).padStart(2,'0') : t.watch;
+  const locked = Number(CUR.lvl) < 0;
+  $('tLock').style.display = locked ? 'block' : 'none';
+  $('tCard').style.display = locked ? 'none' : 'block';
+  $('watch').disabled = investmentBusy;
+  if (!locked && !investmentBusy) {
+    $('watch').textContent = 'ابدأ الاستثمار اليومي';
+    $('tProg').textContent = `مستواك الحالي: VIP ${CUR.lvl} — القيمة الحسابية اليومية: ${(VIP_PRICES[CUR.lvl]*0.035).toFixed(3)} USDT`;
+  }
+  renderVipLevels();
 }
 
-async function buy(lvl, price, st){
-  if (CUR.bal < price) { $(st).textContent = T[L].noBal; return; }
-  setBal(CUR.bal - price);
-  CUR.lvl = lvl;
-  CUR.vip = true;
-  renderTasks();
-  await save({balance: CUR.bal, vip: true});
+async function startInvestment(){
+  if (investmentBusy || Number(CUR.lvl) < 0) return;
+  investmentBusy = true;
+  $('watch').disabled = true;
+  $('investmentStatus').textContent = 'جارٍ إنشاء جلسة آمنة...';
+  try {
+    const {data,error} = await sb.rpc('flos_start_investment');
+    if (error) throw error;
+    investmentSessionId = data.session_id;
+    investmentSeconds = 15;
+    $('watch').textContent = 'جارٍ تنفيذ الجلسة';
+    $('investmentStatus').textContent = 'الوقت المتبقي: 15 ثانية';
+    clearInterval(investmentTimer);
+    investmentTimer = setInterval(async () => {
+      investmentSeconds = Math.max(0,investmentSeconds-1);
+      $('investmentStatus').textContent = `الوقت المتبقي: ${investmentSeconds} ثانية`;
+      if (investmentSeconds <= 0) {
+        clearInterval(investmentTimer);
+        await completeInvestment();
+      }
+    },1000);
+  } catch(err) {
+    investmentBusy = false;
+    $('watch').disabled = false;
+    $('investmentStatus').textContent = 'تعذر بدء الجلسة: ' + (err.message || 'تحقق من إعداد الخادم.');
+  }
 }
-$('vipBtn').onclick = () => buy(1, 10, 'vipSt');
-$('vipBtn2').onclick = () => buy(2, 20, 'vipSt2');
 
-const AD_REWARD = 0.20;
-let AD_DONE = false, AD_IV = null;
-$('watch').onclick = async () => {
-  $('adImg').hidden = true; $('adLink').hidden = true; $('adTitle').textContent = '';
-  $('ad').hidden = false; $('adOk').disabled = true; AD_DONE = false; clearInterval(AD_IV);
-  let n = 15; $('adN').textContent = n;
-  AD_IV = setInterval(() => {
-    if (document.visibilityState !== 'visible' || document.hidden) { n = 15; $('adN').textContent = n; return; }
-    n--; $('adN').textContent = n;
-    if (n <= 0) { clearInterval(AD_IV); AD_DONE = true; $('adOk').disabled = false; }
-  }, 1000);
-};
-$('adOk').onclick = async () => {
-  if (!AD_DONE) return;
-  AD_DONE = false; $('ad').hidden = true;
-  if (CUR.lvl >= 2) { if (Date.now() - CUR.winStart >= GAP2) { CUR.winStart = Date.now(); CUR.winCount = 0; } CUR.winCount++; }
-  else CUR.lastAd = Date.now();
-  setBal(CUR.bal + AD_REWARD); renderTasks();
-  CUR.adViews = (CUR.adViews || 0) + 1;
-  await save({balance: CUR.bal});
-};
-setInterval(() => { if ($('p-tasks').classList.contains('on')) renderTasks(); }, 30000);
+async function completeInvestment(){
+  $('investmentStatus').textContent = 'جارٍ التحقق من الجلسة على الخادم...';
+  try {
+    const {data,error} = await sb.rpc('flos_complete_investment',{p_session_id:investmentSessionId});
+    if (error) throw error;
+    CUR.bal = Number(data.balance);
+    setBal(CUR.bal);
+    $('investmentStatus').textContent = `تم تسجيل الاستحقاق اليومي: ${Number(data.reward).toFixed(3)} USDT`;
+    $('tProg').textContent = 'تم استلام استحقاق اليوم. عُد بعد موعد التجديد اليومي.';
+    $('watch').textContent = 'تم استلام استحقاق اليوم';
+    $('watch').disabled = true;
+    investmentSessionId = null;
+  } catch(err) {
+    $('investmentStatus').textContent = 'لم يتم تسجيل الاستحقاق: ' + (err.message || 'حاول لاحقاً.');
+    $('watch').textContent = 'إعادة المحاولة';
+    $('watch').disabled = false;
+  } finally {
+    investmentBusy = false;
+  }
+}
+$('watch').onclick = startInvestment;
+setInterval(() => { if ($('p-tasks').classList.contains('on')) renderTasks(); },30000);
 
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
@@ -1002,7 +1051,7 @@ async function enterAccount(acc, isNew=false){
     code: rc,
     bal,
     vip: !!acc.vip,
-    lvl: acc.vip ? 1 : 0,
+    lvl: acc.vip_level !== null && acc.vip_level !== undefined && Number.isInteger(Number(acc.vip_level)) ? Number(acc.vip_level) : (acc.vip ? 1 : -1),
     lastAd: 0,
     winStart: 0,
     winCount: 0,
