@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Telegram</title>
+  <defs>
+    <linearGradient id="bg" x1="80" y1="40" x2="420" y2="470" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2AABEE"/>
+      <stop offset="1" stop-color="#229ED9"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="244" fill="url(#bg)"/>
+  <path d="M111 242l286-111c30-11 51 7 42 48l-49 230c-8 36-29 45-58 28l-80-59-39 37c-7 7-13 13-26 13l9-85 155-140c7-6-2-10-11-4L139 275l-82-26c-35-11-35-35 54-7z" fill="#fff"/>
+  <path d="M183 355l-9 85c13 0 19-6 26-13l39-37-56-35z" fill="#d6e8f0"/>
+</svg>
