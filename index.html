@@ -1,18 +1,20 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
-<title>Flos</title>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=theme-color content="#10051F"><meta name=description content="FLOS — تجربة مالية بطابع ذهبي وأرجواني"><link rel=icon type="image/svg+xml" href="assets/flos-logo.svg"><link rel=apple-touch-icon href="assets/flos-logo.svg"><link rel=manifest href="manifest.webmanifest"><style>:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#10051F;color:#FFF7DE}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<title>FLOS | تمويلك بطابع ذهبي</title>
+<meta property="og:title" content="FLOS">
+<meta property="og:description" content="تطبيق FLOS — هوية ذهبية وأرجوانية مستوحاة من النمو والازدهار.">
+<meta property="og:image" content="https://bo3bo3asmr.github.io/FLOS/assets/flos-logo.svg">
+<meta name="twitter:card" content="summary">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--bg:#F3F7F4;--card:#FFFFFF;--ink:#24313A;--muted:#6A7A82;--plum:#5B2A4E;--rose:#E2738C;--leaf:#3F7D5C;--line:#D8E2DC;--err:#B3261E;
+:root{--bg:#10051F;--card:#1B0A30;--ink:#FFF7DE;--muted:#C3B3D2;--plum:#FFC928;--rose:#C52CFF;--leaf:#FFD95B;--line:#49206A;--err:#FF8278;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141A1D;--card:#1E2629;--ink:#E8EEEA;--muted:#9AAAB0;--plum:#E9A9C8;--rose:#F08AA2;--leaf:#7CC39C;--line:#33403F;--err:#FF8A80;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#141A1D;--card:#1E2629;--ink:#E8EEEA;--muted:#9AAAB0;--plum:#E9A9C8;--rose:#F08AA2;--leaf:#7CC39C;--line:#33403F;--err:#FF8A80;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Readex Pro",Tahoma,Arial,sans-serif;line-height:1.6}
+body{margin:0;background:radial-gradient(ellipse at 50% -18%,#37105B 0,transparent 58%),var(--bg);color:var(--ink);font-family:"Readex Pro",Tahoma,Arial,sans-serif;line-height:1.6}
 main{max-width:440px;margin:0 auto;padding:28px 20px 40px}
 .brand{text-align:center;margin-bottom:20px}
-.brand svg{width:84px;height:84px}
+.brand img{width:100px;height:100px;object-fit:contain;filter:drop-shadow(0 8px 18px #8A12D655)}
 .brand h1{margin:4px 0 0;font-size:2.2rem;letter-spacing:.04em;color:var(--plum);font-weight:700;direction:ltr}
 .brand p{margin:0;color:var(--muted)}
 .brand #restoreOut{width:auto;margin-top:8px}
@@ -24,24 +26,25 @@ input:focus{outline:2px solid var(--rose);border-color:transparent}
 input.bad{border-color:var(--err)}
 .err{color:var(--err);font-size:.8rem;min-height:1.1em;margin:2px 0 0}
 .hint{color:var(--muted);font-size:.8rem;margin:2px 0 0}
-button{width:100%;margin-top:18px;padding:13px;border:0;border-radius:14px;background:var(--plum);color:var(--card);font:inherit;font-weight:700;cursor:pointer}
+button{width:100%;margin-top:18px;padding:13px;border:0;border-radius:14px;background:linear-gradient(135deg,#FFE56A 0%,#FFC107 55%,#F39A08 100%);color:#28103C;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 5px 16px #F5B91F24}
 button:disabled{opacity:.6}
 #msg,#lmsg{text-align:center;margin:10px 0 0;font-size:.9rem;color:var(--err)}
 .done{display:none;text-align:center}
 .home{display:none}
 .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
 .logo{display:flex;align-items:center;gap:8px;font-size:1.6rem;font-weight:700;color:var(--plum);direction:ltr}
-.logo svg{width:44px;height:44px}
+.logo img{width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 3px 8px #8A12D655)}
 .acts{display:flex;gap:8px}
 .ic{width:auto;margin:0;padding:8px 12px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;position:relative;font-weight:500}
+.ic,.link,.nav button{box-shadow:none}
 .ic i{position:absolute;top:4px;inset-inline-end:4px;width:8px;height:8px;border-radius:50%;background:var(--rose)}
 .notes{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 14px;margin-bottom:14px}
 .notes p{margin:8px 0;font-size:.9rem}
 .hi{margin:0 0 12px;color:var(--muted)}
-.money{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:22px;border-radius:22px;background-color:#2E8B57;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Ctext x='8' y='30' font-size='24' font-family='Arial' font-weight='700' fill='white' fill-opacity='.16'%3E$%3C/text%3E%3C/svg%3E")}
-.mb{margin:0;padding:26px 10px;background:#FFFFFF;color:#1F6B42;border-radius:16px;font-size:1.25rem}
+.money{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:22px;border-radius:22px;background:linear-gradient(135deg,#290746,#6812A8 52%,#340858);box-shadow:inset 0 0 0 1px #D63CFF55,0 12px 30px #09021266}
+.mb{margin:0;padding:26px 10px;background:linear-gradient(135deg,#FFF080,#FFC21A 70%,#F49A05);color:#28103C;border-radius:16px;font-size:1.25rem}
 .soon{text-align:center;color:var(--muted);min-height:1.4em;font-size:.9rem}
-.bal{width:200px;height:200px;margin:10px auto 0;border-radius:50%;border:8px solid #2E8B57;background:var(--card);display:flex;align-items:center;justify-content:center;text-align:center}
+.bal{width:200px;height:200px;margin:10px auto 0;border-radius:50%;border:5px solid var(--plum);background:radial-gradient(circle at 35% 25%,#32134B,var(--card) 65%);display:flex;align-items:center;justify-content:center;text-align:center;box-shadow:0 0 0 3px #B32EFF30,0 0 28px #F5B91F22}
 .bal small{display:block;color:var(--muted)}
 .bal strong{display:block;font-size:2.2rem;direction:ltr}
 .link{background:transparent;color:var(--muted);font-weight:500}
@@ -77,10 +80,10 @@ button:disabled{opacity:.6}
 .urow .a{display:flex;gap:8px;margin-top:8px}
 .urow .a input{flex:1}
 .urow .a button{width:auto;margin:0;padding:8px 14px}
-.tag{background:#2E8B57;color:#fff;border-radius:8px;padding:0 8px;font-size:.75rem}
+.tag{background:var(--plum);color:#28103C;border-radius:8px;padding:0 8px;font-size:.75rem;font-weight:700}
 .tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:5px;margin-bottom:14px}
 .tabs button{margin:0;padding:10px;background:transparent;color:var(--muted);border-radius:12px}
-.tabs button.on{background:var(--plum);color:var(--card)}
+.tabs button.on{background:linear-gradient(135deg,#FFE56A,#F5A90A);color:#28103C}
 .done h2{color:var(--leaf);margin:0 0 6px}
 #wdm .card{max-height:90vh;overflow:auto}
 #wdm .card label{text-align:start}
@@ -107,17 +110,7 @@ button:disabled{opacity:.6}
 </head><body>
 <main>
 <div class="brand">
-<svg viewBox="0 0 100 100" aria-hidden="true">
-<g transform="translate(50 46)">
-<ellipse rx="11" ry="22" cy="-18" fill="var(--rose)"/>
-<ellipse rx="11" ry="22" cy="-18" fill="var(--rose)" transform="rotate(72)"/>
-<ellipse rx="11" ry="22" cy="-18" fill="var(--rose)" opacity=".85" transform="rotate(144)"/>
-<ellipse rx="11" ry="22" cy="-18" fill="var(--rose)" opacity=".85" transform="rotate(216)"/>
-<ellipse rx="11" ry="22" cy="-18" fill="var(--rose)" transform="rotate(288)"/>
-<circle r="9" fill="var(--plum)"/>
-</g>
-<path d="M50 70 Q50 86 44 96" stroke="var(--leaf)" stroke-width="4" fill="none" stroke-linecap="round"/>
-</svg>
+<img src="assets/flos-logo.svg" alt="شعار FLOS">
 <h1>flos</h1>
 <p id="brandGreeting">أهلاً بك</p>
 <button type="button" id="restoreOut" hidden>تسجيل الخروج</button>
@@ -150,7 +143,7 @@ button:disabled{opacity:.6}
 </form>
 
 <section class="home" id="home">
-<header class="top"><div class="logo"><span id="mini"></span>flos</div>
+<header class="top"><div class="logo"><img src="assets/flos-logo.svg" alt="" aria-hidden="true"><span>FLOS</span></div>
 <div class="acts"><button type="button" id="adm" class="ic" hidden aria-label="لوحة التحكم">⚙️</button><button type="button" id="lang" class="ic">EN</button><button type="button" id="bell" class="ic" aria-label="الإشعارات">🔔<i id="dot" hidden></i></button></div></header>
 <div id="notes" class="notes" hidden></div>
 <div class="page on" id="p-home">
@@ -838,7 +831,6 @@ function renderNotes(){
   const t = T[L], list = Array.from({length: notes}, () => t.bonus);
   $('notes').replaceChildren(...(list.length ? list : [t.none]).map(x => { const p = document.createElement('p'); p.textContent = x; return p; }));
 }
-$('mini').innerHTML = document.querySelector('.brand svg').outerHTML;
 function render(){
   const t=T[L], h=document.documentElement; h.lang=L; h.dir=L==='ar'?'rtl':'ltr';
   $('wd').textContent=t.wd; $('dp').textContent=t.dp; $('balL').textContent=t.bal; $('out').textContent=t.out;

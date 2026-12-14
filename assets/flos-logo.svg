@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">FLOS</title>
+  <desc id="desc">شعار FLOS الذهبي والأرجواني مع سهم صاعد ورمز عملة</desc>
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#FFF27A"/>
+      <stop offset=".45" stop-color="#FFB80B"/>
+      <stop offset="1" stop-color="#FFE45B"/>
+    </linearGradient>
+    <linearGradient id="gold" x1=".1" y1="0" x2=".9" y2="1">
+      <stop stop-color="#FFF9A8"/>
+      <stop offset=".35" stop-color="#FFD42A"/>
+      <stop offset=".72" stop-color="#F6A900"/>
+      <stop offset="1" stop-color="#FFF078"/>
+    </linearGradient>
+    <linearGradient id="purple" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#21053D"/>
+      <stop offset=".55" stop-color="#120522"/>
+      <stop offset="1" stop-color="#310550"/>
+    </linearGradient>
+    <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#E338FF"/>
+      <stop offset="1" stop-color="#7408CF"/>
+    </linearGradient>
+    <filter id="glow" x="-.5" y="-.5" width="2" height="2">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <filter id="shadow" x="-.3" y="-.3" width="1.6" height="1.7">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="5"/>
+      <feOffset dy="5"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".55"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect x="11" y="11" width="490" height="490" rx="104" fill="#06020D"/>
+  <rect x="16" y="16" width="480" height="480" rx="100" fill="url(#purple)" stroke="url(#frame)" stroke-width="10"/>
+  <rect x="31" y="31" width="450" height="450" rx="86" fill="none" stroke="#E52EFF" stroke-opacity=".55" stroke-width="3"/>
+  <ellipse cx="249" cy="214" rx="181" ry="128" fill="none" stroke="url(#violet)" stroke-width="7" transform="rotate(-22 249 214)"/>
+  <ellipse cx="256" cy="218" rx="158" ry="101" fill="#C225FF" opacity=".22" filter="url(#glow)"/>
+  <g filter="url(#shadow)">
+    <path d="M103 252c0-77 43-128 112-128h151l-34 47H219c-35 0-58 20-64 53h127l-34 44H155c2 35 27 57 62 57 31 0 55-12 77-37l35 30c-28 34-66 53-113 53-69 0-113-47-113-119Z" fill="url(#gold)" stroke="#FFED70" stroke-width="4" stroke-linejoin="round"/>
+    <path d="m248 335 74-73 1 36 83-90 20 18 2-69-67 27 23 10-69 76-1-35-88 86Z" fill="url(#gold)" stroke="#FFE96B" stroke-width="4" stroke-linejoin="round"/>
+    <circle cx="364" cy="318" r="44" fill="#F5A900" stroke="url(#frame)" stroke-width="7"/>
+    <circle cx="364" cy="318" r="34" fill="none" stroke="#FFF1A4" stroke-opacity=".8" stroke-width="2"/>
+    <text x="364" y="333" text-anchor="middle" font-family="Arial,sans-serif" font-size="47" font-weight="700" fill="#FFF6A4">$</text>
+  </g>
+  <path d="M83 391c94-42 252 42 345 0" fill="none" stroke="url(#frame)" stroke-width="5"/>
+  <text x="256" y="454" text-anchor="middle" font-family="Arial,sans-serif" font-size="59" font-style="italic" font-weight="900" letter-spacing="3" fill="#F9F5FF" stroke="#E1A70B" stroke-width="2" paint-order="stroke">FLOS</text>
+</svg>
