@@ -851,7 +851,10 @@ async function startLevelInvestment(level){
   renderTasks();
 
   try {
-    const {data,error} = await sb.rpc('flos_start_investment');
+    const {data,error} = await sb.rpc('flos_start_investment',{
+      p_user_id: CUR.id ? String(CUR.id) : null,
+      p_level: level
+    });
     if (error) throw error;
     activeTaskState.sessionId = data && data.session_id ? data.session_id : null;
     activeTaskState.seconds = 15;
