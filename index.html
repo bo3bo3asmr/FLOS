@@ -616,18 +616,27 @@ function renderTasks(){
   const locked = !activeAccess;
   $('tLock').style.display = locked ? 'block' : 'none';
   $('tCard').style.display = locked ? 'none' : 'block';
-  $('watch').disabled = investmentBusy;
   if (!locked && !investmentBusy) {
-    $('watch').textContent = 'ابدأ الاستثمار اليومي';
     const baseVal = Number(CUR.lvl) >= 1 ? VIP_PRICES[Number(CUR.lvl)] : 1;
     const planName = Number(CUR.lvl) >= 1 ? `VIP ${CUR.lvl}` : 'VIP 0 (التجربة المجانية)';
-    $('tProg').textContent = `مستواك الحالي: ${planName} — القيمة الحسابية اليومية: ${(baseVal*0.035).toFixed(3)} USDT`;
+    const claimedToday = hasClaimedCurrentUtcCycle();
+    if (claimedToday) {
+      $('watch').disabled = true;
+      $('watch').textContent = `تم استلام استحقاق اليوم (${formatRemainingUntilReset()})`;
+      $('tProg').textContent = `تم استلام استحقاق اليوم — يتجدد يومياً الساعة 03:00 صباحاً بتوقيت UTC (المتبقي: ${formatRemainingUntilReset()})`;
+    } else {
+      $('watch').disabled = false;
+      $('watch').textContent = 'ابدأ الاستثمار اليومي';
+      $('tProg').textContent = `مستواك الحالي: ${planName} — القيمة الحسابية اليومية: ${(baseVal*0.035).toFixed(3)} USDT (التجديد الساعة 03:00 UTC)`;
+    }
+  } else if (investmentBusy) {
+    $('watch').disabled = true;
   }
   renderVipLevels();
 }
 
 async function startInvestment(){
-  if (investmentBusy || !isUserActiveForTasks(CUR)) return;
+  if (investmentBusy || !isUserActiveForTasks(CUR) || hasClaimedCurrentUtcCycle()) return;
   investmentBusy = true;
   $('watch').disabled = true;
   $('investmentStatus').textContent = 'جارٍ إنشاء جلسة آمنة...';
@@ -654,16 +663,74 @@ async function startInvestment(){
   }
 }
 
+function getCurrentUtcCycleKey(nowMs = Date.now()){
+  const d = new Date(nowMs);
+  const year = d.getUTCFullYear();
+  const month = d.getUTCMonth();
+  const day = d.getUTCDate();
+  const hour = d.getUTCHours();
+  // الدورة اليومية تبدأ الساعة 03:00 بتوقيت UTC؛ إذا كانت الساعة أقل من 3 فالدورة تابعة ليوم أمس UTC
+  const cycleDate = hour < 3 ? new Date(Date.UTC(year, month, day - 1, 3, 0, 0, 0)) : new Date(Date.UTC(year, month, day, 3, 0, 0, 0));
+  return cycleDate.toISOString().slice(0, 10) + '_0300UTC';
+}
+
+function getNextUtc3ResetMs(nowMs = Date.now()){
+  const d = new Date(nowMs);
+  const year = d.getUTCFullYear();
+  const month = d.getUTCMonth();
+  const day = d.getUTCDate();
+  const hour = d.getUTCHours();
+  if (hour < 3) {
+    return Date.UTC(year, month, day, 3, 0, 0, 0);
+  }
+  return Date.UTC(year, month, day + 1, 3, 0, 0, 0);
+}
+
+function getClaimStorageKey(){
+  return 'flos_inv_utc3_' + String(CUR.id || 'guest');
+}
+
+function hasClaimedCurrentUtcCycle(){
+  try {
+    const savedCycle = localStorage.getItem(getClaimStorageKey());
+    return savedCycle === getCurrentUtcCycleKey();
+  } catch (x) {
+    return false;
+  }
+}
+
+function markCurrentUtcCycleClaimed(){
+  try {
+    localStorage.setItem(getClaimStorageKey(), getCurrentUtcCycleKey());
+  } catch (x) {}
+}
+
+function formatRemainingUntilReset(){
+  const diff = Math.max(0, getNextUtc3ResetMs() - Date.now());
+  const hrs = Math.floor(diff / 3600000);
+  const mins = Math.floor((diff % 3600000) / 60000);
+  const secs = Math.floor((diff % 60000) / 1000);
+  return `${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
+}
+
 async function completeInvestment(){
   $('investmentStatus').textContent = 'جارٍ التحقق من الجلسة على الخادم...';
   try {
-    const {data,error} = await sb.rpc('flos_complete_investment',{p_session_id:investmentSessionId});
+    const {data,error} = await sb.rpc('flos_complete_investment',{
+      p_session_id: investmentSessionId,
+      p_user_id: CUR.id ? String(CUR.id) : null
+    });
     if (error) throw error;
-    CUR.bal = Number(data.balance);
-    setBal(CUR.bal);
-    $('investmentStatus').textContent = `تم تسجيل الاستحقاق اليومي: ${Number(data.reward).toFixed(3)} USDT`;
-    $('tProg').textContent = 'تم استلام استحقاق اليوم. عُد بعد موعد التجديد اليومي.';
-    $('watch').textContent = 'تم استلام استحقاق اليوم';
+    if (data && data.ok === false) {
+      throw new Error(data.error || 'تم استلام استحقاق هذه الدورة بالفعل.');
+    }
+    const nextBal = data && data.balance !== undefined ? Number(data.balance) : (CUR.bal + Number(data && data.reward ? data.reward : 0));
+    setBal(nextBal);
+    markCurrentUtcCycleClaimed();
+    const rewardVal = data && data.reward !== undefined ? Number(data.reward) : 0;
+    $('investmentStatus').textContent = `تم تسجيل الاستحقاق اليومي: ${rewardVal.toFixed(3)} USDT`;
+    $('tProg').textContent = `تم استلام استحقاق اليوم. يتجدد الزر الساعة 03:00 صباحاً بتوقيت UTC (المتبقي: ${formatRemainingUntilReset()})`;
+    $('watch').textContent = `تم استلام استحقاق اليوم (يتجدد ${formatRemainingUntilReset()})`;
     $('watch').disabled = true;
     investmentSessionId = null;
   } catch(err) {
@@ -675,7 +742,7 @@ async function completeInvestment(){
   }
 }
 $('watch').onclick = startInvestment;
-setInterval(() => { if ($('p-tasks').classList.contains('on')) renderTasks(); },30000);
+setInterval(() => { if ($('p-tasks').classList.contains('on')) renderTasks(); },1000);
 
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
