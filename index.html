@@ -1388,7 +1388,7 @@ async function enterAccount(acc, isNew=false){
   if (acc.last_claim_at) {
     const claimMs = Date.parse(acc.last_claim_at);
     if (Number.isFinite(claimMs) && getCurrentUtcCycleKey(claimMs) === getCurrentUtcCycleKey(Date.now())) {
-      markCurrentUtcCycleClaimed();
+      markLevelCurrentUtcCycleClaimed(0);
     }
   }
   if (!acc.ref_code) {
