@@ -553,6 +553,34 @@ function hasVip0Access(accOrCur){
   return false;
 }
 
+function getOwnedVipStorageKey(userId){
+  return 'flos_owned_vip_' + String(userId || 'guest');
+}
+
+function readLocalOwnedVip(userId){
+  try {
+    const raw = safeStorageGet(getOwnedVipStorageKey(userId));
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .map(n => Number(n))
+      .filter(n => Number.isInteger(n) && n >= 1 && n < VIP_PRICES.length);
+  } catch (x) {
+    return [];
+  }
+}
+
+function writeLocalOwnedVip(userId, levels){
+  if (!userId) return;
+  try {
+    const clean = [...new Set((Array.isArray(levels) ? levels : [])
+      .map(n => Number(n))
+      .filter(n => Number.isInteger(n) && n >= 1 && n < VIP_PRICES.length))].sort((a, b) => a - b);
+    safeStorageSet(getOwnedVipStorageKey(userId), JSON.stringify(clean));
+  } catch (x) {}
+}
+
 function markLevelOwned(level){
   if (!Number.isInteger(level) || level < 1 || level >= VIP_PRICES.length) return;
   if (!Array.isArray(CUR.ownedLevels)) CUR.ownedLevels = [];
@@ -562,6 +590,7 @@ function markLevelOwned(level){
   }
   CUR.lvl = Math.max(Number(CUR.lvl) || -1, level);
   CUR.vip = true;
+  if (CUR.id) writeLocalOwnedVip(CUR.id, CUR.ownedLevels);
 }
 
 function isLevelPurchased(level){
@@ -1364,11 +1393,17 @@ async function enterAccount(acc, isNew=false){
   const bal = Math.round((Number(acc.balance) || 0) * 1000) / 1000;
   const rc = acc.ref_code || await mkCode(String(acc.id));
   const isOwner = checkOwner(acc);
-  const parsedLvl = acc.vip_level !== null && acc.vip_level !== undefined && Number.isInteger(Number(acc.vip_level)) ? Number(acc.vip_level) : (acc.vip ? 1 : -1);
-  const initialOwned = [];
-  if (parsedLvl >= 1) {
-    for (let i = 1; i <= parsedLvl; i++) initialOwned.push(i);
+  const ownedSet = new Set(readLocalOwnedVip(acc.id));
+  const rawVipLvl = (acc.vip_level !== null && acc.vip_level !== undefined && acc.vip_level !== '') ? Number(acc.vip_level) : NaN;
+  if (Number.isInteger(rawVipLvl) && rawVipLvl >= 1) {
+    for (let i = 1; i <= rawVipLvl; i++) ownedSet.add(i);
   }
+  if (acc.vip && ownedSet.size === 0) {
+    ownedSet.add(1);
+  }
+  const initialOwned = [...ownedSet].filter(n => Number.isInteger(n) && n >= 1 && n < VIP_PRICES.length).sort((a, b) => a - b);
+  const parsedLvl = initialOwned.length ? Math.max(...initialOwned) : (Number.isInteger(rawVipLvl) ? rawVipLvl : -1);
+  if (initialOwned.length) writeLocalOwnedVip(acc.id, initialOwned);
   CUR = {
     id: acc.id,
     code: rc,
