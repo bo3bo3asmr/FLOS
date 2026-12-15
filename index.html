@@ -1313,13 +1313,35 @@ $('wSend').onclick = async () => {
   finally { $('wSend').disabled = false; }
 };
 
+function safeStorageGet(key){
+  try { return localStorage.getItem(key); } catch (x) {}
+  try {
+    const m = document.cookie.match(new RegExp('(?:^|; )' + encodeURIComponent(key) + '=([^;]*)'));
+    if (m) return decodeURIComponent(m[1]);
+  } catch (x) {}
+  return window.__flosMemStore ? window.__flosMemStore[key] || null : null;
+}
+
+function safeStorageSet(key, val){
+  let saved = false;
+  try { localStorage.setItem(key, String(val)); saved = true; } catch (x) {}
+  try { document.cookie = encodeURIComponent(key) + '=' + encodeURIComponent(String(val)) + '; path=/; max-age=2592000; SameSite=Lax'; saved = true; } catch (x) {}
+  try {
+    if (!window.__flosMemStore) window.__flosMemStore = {};
+    window.__flosMemStore[key] = String(val);
+    saved = true;
+  } catch (x) {}
+  return saved;
+}
+
+function safeStorageRemove(key){
+  try { localStorage.removeItem(key); } catch (x) {}
+  try { document.cookie = encodeURIComponent(key) + '=; path=/; max-age=0; SameSite=Lax'; } catch (x) {}
+  try { if (window.__flosMemStore) delete window.__flosMemStore[key]; } catch (x) {}
+}
+
 function logOut(){
-  try { localStorage.removeItem(USER_STORAGE_KEY); }
-  catch (err) {
-    console.error(err);
-    window.alert('تعذّر حفظ تسجيل الخروج في هذا المتصفح. حاول مرة أخرى.');
-    return;
-  }
+  safeStorageRemove(USER_STORAGE_KEY);
   applyOwnerUI(false);
   $('aBody').hidden = true;
   $('aGate').hidden = false;
@@ -1376,9 +1398,7 @@ async function enterAccount(acc, isNew=false){
 }
 
 async function restoreSession(){
-  let userId;
-  try { userId = localStorage.getItem(USER_STORAGE_KEY); }
-  catch (err) { console.error(err); return; }
+  const userId = safeStorageGet(USER_STORAGE_KEY);
   if (!userId) return;
 
   document.querySelector('.tabs').style.display = 'none';
@@ -1386,7 +1406,13 @@ async function restoreSession(){
   $('brandGreeting').textContent = 'جارٍ استعادة جلستك...';
   try {
     const acc = await findBy('id', userId);
-    if (!acc) throw new Error('الحساب المحفوظ غير موجود.');
+    if (!acc) {
+      safeStorageRemove(USER_STORAGE_KEY);
+      document.querySelector('.tabs').style.display = 'flex';
+      $('lf').style.display = 'block';
+      $('brandGreeting').textContent = 'أهلاً بك';
+      return;
+    }
     await enterAccount(acc);
   } catch (err) {
     console.error(err);
@@ -1511,7 +1537,7 @@ $('f').addEventListener('submit', async e => {
     if (error) throw error;
 
     $('f').reset(); $('msg').textContent = '';
-    localStorage.setItem(USER_STORAGE_KEY, String(inserted.id));
+    safeStorageSet(USER_STORAGE_KEY, String(inserted.id));
     await enterAccount(inserted, true);
   } catch (err) {
     console.error(err);
@@ -1539,7 +1565,7 @@ $('lf').addEventListener('submit', async e => {
       return;
     }
 
-    localStorage.setItem(USER_STORAGE_KEY, String(acc.id));
+    safeStorageSet(USER_STORAGE_KEY, String(acc.id));
     $('lmsg').textContent = '';
     await enterAccount(acc);
   } catch (err) {
