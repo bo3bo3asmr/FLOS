@@ -70,10 +70,16 @@ button:disabled{opacity:.6}
 .ad[hidden]{display:none}
 .ad .card{max-width:340px;width:100%}
 .ad .big{font-size:3rem;font-weight:700;color:var(--plum)}
-.wait-box{margin:14px 0 6px;padding:14px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+.wait-box{margin:12px 0 6px;padding:12px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
 .wait-box[hidden]{display:none}
-.wait-box small{display:block;color:var(--muted);font-size:.82rem;margin-bottom:4px}
-.wait-box strong{display:block;font-size:2rem;font-weight:700;color:var(--plum);direction:ltr;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+.wait-box small{display:block;color:var(--muted);font-size:.8rem;margin-bottom:4px}
+.wait-box strong{display:block;font-size:1.65rem;font-weight:700;color:var(--plum);direction:ltr;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+.vip-task-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;text-align:center}
+.vip-task-card+.vip-task-card{margin-top:14px}
+.vip-task-card.is-locked{opacity:.72;border-style:dashed}
+.vip-task-card p{color:var(--muted);margin:6px 0}
+.vip-task-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.vip-task-badge{background:var(--bg);border:1px solid var(--line);color:var(--plum);border-radius:8px;padding:2px 8px;font-size:.78rem;font-weight:700}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
 .stats div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
 .stats b{display:block;font-size:1.4rem;color:var(--plum);direction:ltr}
@@ -168,14 +174,8 @@ button.btn-trial-on{background:linear-gradient(135deg,#22C55E 0%,#15803D 100%);c
 <div class="bal"><div><small id="balL">رصيدك</small><strong id="balV">0.00</strong><span>USDT</span></div></div>
 </div>
 <div class="page" id="p-tasks"><h2 data-t="tasks"></h2>
-<div class="empty" id="tLock">اشترك في أحد مستويات VIP للوصول إلى الاستثمار اليومي.</div>
-<div class="card" id="tCard"><p id="tProg">الاستحقاق اليومي متاح مرة واحدة فقط.</p>
-<div class="wait-box" id="waitCountdownBox" hidden>
-  <small>الوقت المتبقي لإتاحة الاستثمار التالي (03:00 UTC)</small>
-  <strong id="waitCountdownTimer">00:00:00</strong>
-</div>
-<p id="investmentStatus" class="hint">تستغرق جلسة الاستثمار 15 ثانية.</p>
-<button type="button" id="watch">ابدأ الاستثمار اليومي</button></div></div>
+<div class="empty" id="tLock">اشترك في أحد مستويات VIP أو فعّل التجربة المجانية للوصول إلى مهام الاستثمار اليومية.</div>
+<div id="vipTasksList"></div></div>
 <div class="page" id="p-team"><h2 data-t="team"></h2>
 <div class="code"><small data-t="myCode"></small><strong id="myCode"></strong><button type="button" id="cp" data-t="copy"></button></div>
 <p><span data-t="count"></span>: <b id="tc">0</b></p>
@@ -416,7 +416,7 @@ const T = {
     tvT:'Your team\'s ad earnings',tvRule:'You earn 1 cent (0.01 USDT) for every ad that a member you invited directly watches to the end.',tvBtn:'Collect team earnings',
     tvEarn:'Collected so far: ',tvPend:'Available now: ',tvDone:'Your team\'s ad earnings were added to your balance'}};
 
-let CUR = {id:'', code:'', bal:0, vip:false, lvl:-1, lastAd:0, winStart:0, winCount:0, adViews:0, ref:null, isOwner:false};
+let CUR = {id:'', code:'', bal:0, vip:false, lvl:-1, ownedLevels:[], lastAd:0, winStart:0, winCount:0, adViews:0, ref:null, isOwner:false};
 let DEPOSIT_OPEN = false;
 let DP_FLAG_ROW = null;
 
@@ -534,12 +534,16 @@ async function save(fields){
   } catch (x) {}
 }
 
-// FLOS investment UI. All financial decisions are performed by secured Supabase RPCs.
+// FLOS investment UI. Each purchased VIP level gets its own task card stacked below the previous one.
 const VIP_PRICES = [1,3,5,8,12,18,25,35,48,65,85,110,140,175,215,260,315,375,440,510,585,660,735,810,870,915,950,975,990,997,1000];
-let investmentSessionId = null;
-let investmentTimer = null;
-let investmentSeconds = 15;
-let investmentBusy = false;
+const activeTaskState = {
+  level: null,
+  sessionId: null,
+  seconds: 15,
+  timer: null,
+  busy: false,
+  statusMsg: ''
+};
 
 function hasVip0Access(accOrCur){
   const srcObj = accOrCur || CUR;
@@ -549,10 +553,32 @@ function hasVip0Access(accOrCur){
   return false;
 }
 
-function isUserActiveForTasks(accOrCur){
-  const srcObj = accOrCur || CUR;
-  const lvl = Number(srcObj && srcObj.lvl !== undefined ? srcObj.lvl : (srcObj && srcObj.vip_level !== undefined ? srcObj.vip_level : -1));
-  return lvl >= 1 || hasVip0Access(srcObj);
+function markLevelOwned(level){
+  if (!Number.isInteger(level) || level < 1 || level >= VIP_PRICES.length) return;
+  if (!Array.isArray(CUR.ownedLevels)) CUR.ownedLevels = [];
+  if (!CUR.ownedLevels.includes(level)) {
+    CUR.ownedLevels.push(level);
+    CUR.ownedLevels.sort((a, b) => a - b);
+  }
+  CUR.lvl = Math.max(Number(CUR.lvl) || -1, level);
+  CUR.vip = true;
+}
+
+function isLevelPurchased(level){
+  if (level === 0) return hasVip0Access(CUR);
+  if (Array.isArray(CUR.ownedLevels) && CUR.ownedLevels.includes(level)) return true;
+  return Number(CUR.lvl) >= level;
+}
+
+function getPurchasedTaskLevels(){
+  const levels = [];
+  if (hasVip0Access(CUR)) levels.push(0);
+  const ownedSet = new Set(Array.isArray(CUR.ownedLevels) ? CUR.ownedLevels : []);
+  if (Number(CUR.lvl) >= 1) {
+    for (let i = 1; i <= Number(CUR.lvl); i++) ownedSet.add(i);
+  }
+  const sortedPaid = [...ownedSet].filter(l => Number.isInteger(l) && l >= 1 && l < VIP_PRICES.length).sort((a, b) => a - b);
+  return levels.concat(sortedPaid);
 }
 
 function renderVipLevels(){
@@ -566,15 +592,15 @@ function renderVipLevels(){
 
     if (level === 0) {
       const title = el('strong',null,'VIP 0');
-      const calc = el('p',null,`القيمة الحسابية عند نسبة 3.5%: ${(1*0.035).toFixed(3)} USDT يومياً`);
-      const state = el('p','hint', trialUnlocked ? 'التجربة المجانية مفعّلة لحسابك بأمر المالك' : 'التجربة المجانية مقفلة — تُفتح بأمر المالك فقط');
+      const calc = el('p',null,`مهمة VIP 0 — القيمة الحسابية عند نسبة 3.5%: ${(1*0.035).toFixed(3)} USDT يومياً`);
+      const state = el('p','hint', trialUnlocked ? 'التجربة المجانية مفعّلة لحسابك — مهمتها ظاهرة في صفحة المهام' : 'التجربة المجانية مقفلة — تُفتح بأمر المالك فقط');
       const btn = el('button', trialUnlocked ? 'btn-trial-on' : 'btn-red-trial', 'التجربة المجانية');
       btn.type = 'button';
       btn.onclick = () => {
         const msg = $('vipMessage');
         if (trialUnlocked) {
           msg.style.color = 'var(--leaf)';
-          msg.textContent = 'التجربة المجانية مفعّلة لحسابك! يمكنك الانتقال إلى صفحة المهام.';
+          msg.textContent = 'التجربة المجانية مفعّلة لحسابك! ستجد مهمة VIP 0 في صفحة المهام.';
         } else {
           msg.style.color = 'var(--err)';
           msg.textContent = 'التجربة المجانية مقفلة ولا تُفتح إلا بأمر مباشر من المالك.';
@@ -585,13 +611,14 @@ function renderVipLevels(){
       return;
     }
 
+    const bought = isLevelPurchased(level);
     const title = el('strong',null,`VIP ${level}`);
     const cost = el('p',null,`السعر: ${price.toFixed(2)} USDT`);
-    const calc = el('p',null,`القيمة الحسابية عند نسبة 3.5%: ${(price*0.035).toFixed(3)} USDT يومياً`);
-    const state = el('p','hint',level === Number(CUR.lvl) ? 'مستواك الحالي' : (level < Number(CUR.lvl) ? 'مستوى سابق' : ''));
-    const btn = el('button',null, level <= Number(CUR.lvl) ? 'تم التفعيل أو مستوى سابق' : `الترقية إلى VIP ${level}`);
+    const calc = el('p',null,`مهمة VIP ${level} — القيمة الحسابية عند نسبة 3.5%: ${(price*0.035).toFixed(3)} USDT يومياً`);
+    const state = el('p','hint', bought ? `تم شراء هذا المستوى — مهمته مضافة في صفحة المهام` : 'غير مشترى بعد (تظهر مهمته في صفحة المهام بعد الشراء)');
+    const btn = el('button',null, bought ? `تم شراء VIP ${level}` : `الترقية إلى VIP ${level}`);
     btn.type = 'button';
-    btn.disabled = level <= Number(CUR.lvl);
+    btn.disabled = bought;
     btn.onclick = () => purchaseVipLevel(level);
     card.append(title,cost,calc,state,btn);
     box.append(card);
@@ -603,6 +630,7 @@ async function purchaseVipLevel(level){
   message.style.color = 'var(--err)';
   message.textContent = '';
   if (!Number.isInteger(level) || level < 1 || level >= VIP_PRICES.length) return;
+  if (isLevelPurchased(level)) return;
   const price = Math.round(Number(VIP_PRICES[level]) * 1000) / 1000;
   try {
     const {data,error} = await sb.rpc('flos_buy_vip',{
@@ -615,15 +643,14 @@ async function purchaseVipLevel(level){
     }
     const nextLvl = data && data.vip_level !== undefined ? Number(data.vip_level) : level;
     const nextBal = data && data.balance !== undefined ? Number(data.balance) : Math.round((CUR.bal - price) * 1000) / 1000;
-    CUR.lvl = nextLvl;
-    CUR.vip = true;
+    markLevelOwned(nextLvl);
+    markLevelOwned(level);
     setBal(nextBal);
     renderVipLevels();
     renderTasks();
     message.style.color = 'var(--leaf)';
-    message.textContent = `تم تفعيل VIP ${nextLvl}.`;
+    message.textContent = `تم شراء VIP ${level} وإضافة مهمته الخاصة إلى صفحة المهام.`;
   } catch (err) {
-    // Fallback مباشرة عبر جدول FLOS إذا لم تكن دالة flos_buy_vip منشأة أو تتطلب مصادقة Auth خارجية
     try {
       if (!CUR.id) throw err;
       const { data: rows, error: selErr } = await sb.from(TABLE)
@@ -640,78 +667,16 @@ async function purchaseVipLevel(level){
         .update({ balance: nextBal, vip: true })
         .eq('id', CUR.id);
       if (upErr) throw upErr;
-      CUR.lvl = level;
-      CUR.vip = true;
+      markLevelOwned(level);
       setBal(nextBal);
       renderVipLevels();
       renderTasks();
       message.style.color = 'var(--leaf)';
-      message.textContent = `تم تفعيل VIP ${level}.`;
+      message.textContent = `تم شراء VIP ${level} وإضافة مهمته الخاصة إلى صفحة المهام.`;
     } catch (fbErr) {
       message.style.color = 'var(--err)';
       message.textContent = 'تعذرت الترقية: ' + (fbErr.message || err.message || 'تحقق من الرصيد أو دالة flos_buy_vip.');
     }
-  }
-}
-
-function renderTasks(){
-  const activeAccess = isUserActiveForTasks(CUR);
-  const locked = !activeAccess;
-  $('tLock').style.display = locked ? 'block' : 'none';
-  $('tCard').style.display = locked ? 'none' : 'block';
-  const waitBox = $('waitCountdownBox');
-  const waitTimer = $('waitCountdownTimer');
-  if (!locked && !investmentBusy) {
-    const baseVal = Number(CUR.lvl) >= 1 ? VIP_PRICES[Number(CUR.lvl)] : 1;
-    const planName = Number(CUR.lvl) >= 1 ? `VIP ${CUR.lvl}` : 'VIP 0 (التجربة المجانية)';
-    const claimedToday = hasClaimedCurrentUtcCycle();
-    if (claimedToday) {
-      const rem = formatRemainingUntilReset();
-      if (waitBox) waitBox.hidden = false;
-      if (waitTimer) waitTimer.textContent = rem;
-      $('watch').disabled = true;
-      $('watch').textContent = `انتظر ${rem}`;
-      $('tProg').textContent = 'لا يمكنك استحقاق الاستثمار الآن. يتجدد يومياً الساعة 03:00 صباحاً بتوقيت UTC.';
-    } else {
-      if (waitBox) waitBox.hidden = true;
-      $('watch').disabled = false;
-      $('watch').textContent = 'ابدأ الاستثمار اليومي';
-      $('tProg').textContent = `مستواك الحالي: ${planName} — القيمة الحسابية اليومية: ${(baseVal*0.035).toFixed(3)} USDT (التجديد الساعة 03:00 UTC)`;
-    }
-  } else if (investmentBusy) {
-    if (waitBox) waitBox.hidden = true;
-    $('watch').disabled = true;
-  } else {
-    if (waitBox) waitBox.hidden = true;
-  }
-  renderVipLevels();
-}
-
-async function startInvestment(){
-  if (investmentBusy || !isUserActiveForTasks(CUR) || hasClaimedCurrentUtcCycle()) return;
-  investmentBusy = true;
-  $('watch').disabled = true;
-  $('investmentStatus').textContent = 'جارٍ إنشاء جلسة آمنة...';
-  try {
-    const {data,error} = await sb.rpc('flos_start_investment');
-    if (error) throw error;
-    investmentSessionId = data.session_id;
-    investmentSeconds = 15;
-    $('watch').textContent = 'جارٍ تنفيذ الجلسة';
-    $('investmentStatus').textContent = 'الوقت المتبقي: 15 ثانية';
-    clearInterval(investmentTimer);
-    investmentTimer = setInterval(async () => {
-      investmentSeconds = Math.max(0,investmentSeconds-1);
-      $('investmentStatus').textContent = `الوقت المتبقي: ${investmentSeconds} ثانية`;
-      if (investmentSeconds <= 0) {
-        clearInterval(investmentTimer);
-        await completeInvestment();
-      }
-    },1000);
-  } catch(err) {
-    investmentBusy = false;
-    $('watch').disabled = false;
-    $('investmentStatus').textContent = 'تعذر بدء الجلسة: ' + (err.message || 'تحقق من إعداد الخادم.');
   }
 }
 
@@ -721,7 +686,6 @@ function getCurrentUtcCycleKey(nowMs = Date.now()){
   const month = d.getUTCMonth();
   const day = d.getUTCDate();
   const hour = d.getUTCHours();
-  // الدورة اليومية تبدأ الساعة 03:00 بتوقيت UTC؛ إذا كانت الساعة أقل من 3 فالدورة تابعة ليوم أمس UTC
   const cycleDate = hour < 3 ? new Date(Date.UTC(year, month, day - 1, 3, 0, 0, 0)) : new Date(Date.UTC(year, month, day, 3, 0, 0, 0));
   return cycleDate.toISOString().slice(0, 10) + '_0300UTC';
 }
@@ -738,22 +702,29 @@ function getNextUtc3ResetMs(nowMs = Date.now()){
   return Date.UTC(year, month, day + 1, 3, 0, 0, 0);
 }
 
-function getClaimStorageKey(){
-  return 'flos_inv_utc3_' + String(CUR.id || 'guest');
+function getLevelClaimStorageKey(level){
+  return 'flos_inv_utc3_' + String(CUR.id || 'guest') + '_vip' + String(level);
 }
 
-function hasClaimedCurrentUtcCycle(){
+function hasClaimedLevelCurrentUtcCycle(level){
   try {
-    const savedCycle = localStorage.getItem(getClaimStorageKey());
-    return savedCycle === getCurrentUtcCycleKey();
+    const currentKey = getCurrentUtcCycleKey();
+    const perLevel = localStorage.getItem(getLevelClaimStorageKey(level));
+    if (perLevel === currentKey) return true;
+    // دعم التوافق مع مفتاح الدورة القديمة للتجربة المجانية إذا لم يكن هناك سجل منفصل
+    if (level === 0) {
+      const legacyKey = 'flos_inv_utc3_' + String(CUR.id || 'guest');
+      return localStorage.getItem(legacyKey) === currentKey;
+    }
+    return false;
   } catch (x) {
     return false;
   }
 }
 
-function markCurrentUtcCycleClaimed(){
+function markLevelCurrentUtcCycleClaimed(level){
   try {
-    localStorage.setItem(getClaimStorageKey(), getCurrentUtcCycleKey());
+    localStorage.setItem(getLevelClaimStorageKey(level), getCurrentUtcCycleKey());
   } catch (x) {}
 }
 
@@ -765,42 +736,156 @@ function formatRemainingUntilReset(){
   return `${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
 }
 
-async function completeInvestment(){
-  $('investmentStatus').textContent = 'جارٍ التحقق من الجلسة على الخادم...';
+function renderTasks(){
+  const listBox = $('vipTasksList');
+  if (!listBox) return;
+  const purchasedLevels = getPurchasedTaskLevels();
+  const locked = purchasedLevels.length === 0;
+  $('tLock').style.display = locked ? 'block' : 'none';
+  listBox.style.display = locked ? 'none' : 'block';
+
+  if (locked) {
+    listBox.replaceChildren();
+    renderVipLevels();
+    return;
+  }
+
+  const rem = formatRemainingUntilReset();
+  const cards = purchasedLevels.map((level, idx) => {
+    const isTrial = level === 0;
+    const baseVal = isTrial ? 1 : VIP_PRICES[level];
+    const dailyReward = (baseVal * 0.035).toFixed(3);
+    const titleText = isTrial ? 'مهمة VIP 0 (التجربة المجانية)' : `مهمة VIP ${level}`;
+    const claimedToday = hasClaimedLevelCurrentUtcCycle(level);
+    const isThisBusy = activeTaskState.busy && activeTaskState.level === level;
+    const anotherBusy = activeTaskState.busy && activeTaskState.level !== level;
+
+    const card = el('div', 'vip-task-card' + (claimedToday ? ' is-locked' : ''));
+    const head = el('div', 'vip-task-head');
+    head.append(
+      el('strong', null, titleText),
+      el('span', 'vip-task-badge', `المهمة #${idx + 1} • ${dailyReward} USDT`)
+    );
+
+    const desc = el('p', null, isTrial
+      ? `استحقاق التجربة المجانية: ${dailyReward} USDT مرة واحدة يومياً (يتجدد 03:00 UTC).`
+      : `استحقاق مستوى VIP ${level} (سعر المستوى ${baseVal.toFixed(2)} USDT): ${dailyReward} USDT يومياً (يتجدد 03:00 UTC).`
+    );
+
+    const waitBox = el('div', 'wait-box');
+    waitBox.hidden = !claimedToday || isThisBusy;
+    waitBox.append(
+      el('small', null, 'الوقت المتبقي لإتاحة هذه المهمة مجدداً (03:00 UTC)'),
+      el('strong', null, rem)
+    );
+
+    const statusText = isThisBusy
+      ? (activeTaskState.statusMsg || `الوقت المتبقي: ${activeTaskState.seconds} ثانية`)
+      : (activeTaskState.level === level && activeTaskState.statusMsg
+          ? activeTaskState.statusMsg
+          : (claimedToday
+              ? 'تم استلام استحقاق هذه المهمة اليوم — لا يمكن استحقاقها الآن.'
+              : 'تستغرق جلسة الاستثمار 15 ثانية.'));
+    const statusEl = el('p', 'hint', statusText);
+
+    const btn = el('button', null, '');
+    btn.type = 'button';
+    if (isThisBusy) {
+      btn.disabled = true;
+      btn.textContent = `جارٍ تنفيذ الجلسة (${activeTaskState.seconds}s)`;
+    } else if (claimedToday) {
+      btn.disabled = true;
+      btn.textContent = `انتظر ${rem}`;
+    } else if (anotherBusy) {
+      btn.disabled = true;
+      btn.textContent = 'مهمة أخرى قيد التنفيذ...';
+    } else {
+      btn.disabled = false;
+      btn.textContent = isTrial ? 'ابدأ مهمة VIP 0' : `ابدأ مهمة VIP ${level}`;
+      btn.onclick = () => startLevelInvestment(level);
+    }
+
+    card.append(head, desc, waitBox, statusEl, btn);
+    return card;
+  });
+
+  listBox.replaceChildren(...cards);
+  renderVipLevels();
+}
+
+async function startLevelInvestment(level){
+  if (activeTaskState.busy || !isLevelPurchased(level) || hasClaimedLevelCurrentUtcCycle(level)) return;
+  activeTaskState.busy = true;
+  activeTaskState.level = level;
+  activeTaskState.seconds = 15;
+  activeTaskState.statusMsg = 'جارٍ إنشاء جلسة آمنة...';
+  renderTasks();
+
+  try {
+    const {data,error} = await sb.rpc('flos_start_investment');
+    if (error) throw error;
+    activeTaskState.sessionId = data && data.session_id ? data.session_id : null;
+    activeTaskState.seconds = 15;
+    activeTaskState.statusMsg = 'الوقت المتبقي: 15 ثانية';
+    renderTasks();
+
+    clearInterval(activeTaskState.timer);
+    activeTaskState.timer = setInterval(async () => {
+      activeTaskState.seconds = Math.max(0, activeTaskState.seconds - 1);
+      activeTaskState.statusMsg = `الوقت المتبقي: ${activeTaskState.seconds} ثانية`;
+      renderTasks();
+      if (activeTaskState.seconds <= 0) {
+        clearInterval(activeTaskState.timer);
+        await completeLevelInvestment(level);
+      }
+    }, 1000);
+  } catch(err) {
+    clearInterval(activeTaskState.timer);
+    activeTaskState.busy = false;
+    activeTaskState.statusMsg = 'تعذر بدء الجلسة: ' + (err.message || 'تحقق من إعداد الخادم.');
+    renderTasks();
+  }
+}
+
+async function completeLevelInvestment(level){
+  activeTaskState.statusMsg = 'جارٍ التحقق من الجلسة على الخادم...';
+  renderTasks();
   try {
     const {data,error} = await sb.rpc('flos_complete_investment',{
-      p_session_id: investmentSessionId,
-      p_user_id: CUR.id ? String(CUR.id) : null
+      p_session_id: activeTaskState.sessionId,
+      p_user_id: CUR.id ? String(CUR.id) : null,
+      p_level: level
     });
     if (error) throw error;
     if (data && data.ok === false) {
       const errTxt = String(data.error || 'تم استلام استحقاق هذه الدورة بالفعل.');
       if (errTxt.includes('بالفعل') || errTxt.includes('03:00')) {
-        markCurrentUtcCycleClaimed();
-        investmentBusy = false;
-        $('investmentStatus').textContent = errTxt;
+        markLevelCurrentUtcCycleClaimed(level);
+        activeTaskState.busy = false;
+        activeTaskState.sessionId = null;
+        activeTaskState.statusMsg = errTxt;
         renderTasks();
         return;
       }
       throw new Error(errTxt);
     }
-    const nextBal = data && data.balance !== undefined ? Number(data.balance) : (CUR.bal + Number(data && data.reward ? data.reward : 0));
+
+    const baseVal = level === 0 ? 1 : VIP_PRICES[level];
+    const rewardVal = data && data.reward !== undefined ? Number(data.reward) : Math.round((baseVal * 0.035) * 1000) / 1000;
+    const nextBal = data && data.balance !== undefined ? Number(data.balance) : Math.round((CUR.bal + rewardVal) * 1000) / 1000;
     setBal(nextBal);
-    markCurrentUtcCycleClaimed();
-    const rewardVal = data && data.reward !== undefined ? Number(data.reward) : 0;
-    $('investmentStatus').textContent = `تم تسجيل الاستحقاق اليومي: ${rewardVal.toFixed(3)} USDT`;
-    investmentSessionId = null;
-    investmentBusy = false;
+    markLevelCurrentUtcCycleClaimed(level);
+    activeTaskState.sessionId = null;
+    activeTaskState.busy = false;
+    activeTaskState.statusMsg = `تم تسجيل استحقاق مهمة VIP ${level}: +${rewardVal.toFixed(3)} USDT`;
     renderTasks();
   } catch(err) {
-    $('investmentStatus').textContent = 'لم يتم تسجيل الاستحقاق: ' + (err.message || 'حاول لاحقاً.');
-    $('watch').textContent = 'إعادة المحاولة';
-    $('watch').disabled = false;
-  } finally {
-    investmentBusy = false;
+    activeTaskState.busy = false;
+    activeTaskState.statusMsg = 'لم يتم تسجيل الاستحقاق: ' + (err.message || 'حاول لاحقاً.');
+    renderTasks();
   }
 }
-$('watch').onclick = startInvestment;
+
 setInterval(() => { if ($('p-tasks').classList.contains('on')) renderTasks(); },1000);
 
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -1257,14 +1342,20 @@ async function enterAccount(acc, isNew=false){
   const bal = Math.round((Number(acc.balance) || 0) * 1000) / 1000;
   const rc = acc.ref_code || await mkCode(String(acc.id));
   const isOwner = checkOwner(acc);
+  const parsedLvl = acc.vip_level !== null && acc.vip_level !== undefined && Number.isInteger(Number(acc.vip_level)) ? Number(acc.vip_level) : (acc.vip ? 1 : -1);
+  const initialOwned = [];
+  if (parsedLvl >= 1) {
+    for (let i = 1; i <= parsedLvl; i++) initialOwned.push(i);
+  }
   CUR = {
     id: acc.id,
     code: rc,
     bal,
-    vip: !!acc.vip,
+    vip: !!acc.vip || initialOwned.length > 0,
     vip0_unlocked: acc.vip0_unlocked === true || String(acc.ref_code || '').includes('VIP0_UNLOCKED'),
     ref_code: acc.ref_code || rc,
-    lvl: acc.vip_level !== null && acc.vip_level !== undefined && Number.isInteger(Number(acc.vip_level)) ? Number(acc.vip_level) : (acc.vip ? 1 : -1),
+    lvl: parsedLvl,
+    ownedLevels: initialOwned,
     lastAd: 0,
     winStart: 0,
     winCount: 0,
