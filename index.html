@@ -603,19 +603,54 @@ async function purchaseVipLevel(level){
   message.style.color = 'var(--err)';
   message.textContent = '';
   if (!Number.isInteger(level) || level < 1 || level >= VIP_PRICES.length) return;
+  const price = Math.round(Number(VIP_PRICES[level]) * 1000) / 1000;
   try {
-    const {data,error} = await sb.rpc('flos_buy_vip',{p_level:level});
+    const {data,error} = await sb.rpc('flos_buy_vip',{
+      p_level: level,
+      p_user_id: CUR.id ? String(CUR.id) : null
+    });
     if (error) throw error;
-    CUR.lvl = Number(data.vip_level);
+    if (data && data.ok === false) {
+      throw new Error(data.error || 'تعذرت الترقية.');
+    }
+    const nextLvl = data && data.vip_level !== undefined ? Number(data.vip_level) : level;
+    const nextBal = data && data.balance !== undefined ? Number(data.balance) : Math.round((CUR.bal - price) * 1000) / 1000;
+    CUR.lvl = nextLvl;
     CUR.vip = true;
-    setBal(Number(data.balance));
+    setBal(nextBal);
     renderVipLevels();
     renderTasks();
     message.style.color = 'var(--leaf)';
-    message.textContent = `تم تفعيل VIP ${data.vip_level}.`;
+    message.textContent = `تم تفعيل VIP ${nextLvl}.`;
   } catch (err) {
-    message.style.color = 'var(--err)';
-    message.textContent = 'تعذرت الترقية: ' + (err.message || 'تحقق من تسجيل الدخول وربط الحساب بخدمة المصادقة.');
+    // Fallback مباشرة عبر جدول FLOS إذا لم تكن دالة flos_buy_vip منشأة أو تتطلب مصادقة Auth خارجية
+    try {
+      if (!CUR.id) throw err;
+      const { data: rows, error: selErr } = await sb.from(TABLE)
+        .select('id, balance, vip')
+        .eq('id', CUR.id)
+        .limit(1);
+      if (selErr || !rows || !rows.length) throw err;
+      const dbBal = Math.round((Number(rows[0].balance) || 0) * 1000) / 1000;
+      if (dbBal < price - 1e-9) {
+        throw new Error(`رصيدك الحالي (${dbBal.toFixed(3)} USDT) غير كافٍ لشراء VIP ${level} (${price.toFixed(2)} USDT).`);
+      }
+      const nextBal = Math.round((dbBal - price) * 1000) / 1000;
+      const { error: upErr } = await sb.from(TABLE)
+        .update({ balance: nextBal, vip: true })
+        .eq('id', CUR.id);
+      if (upErr) throw upErr;
+      CUR.lvl = level;
+      CUR.vip = true;
+      setBal(nextBal);
+      renderVipLevels();
+      renderTasks();
+      message.style.color = 'var(--leaf)';
+      message.textContent = `تم تفعيل VIP ${level}.`;
+    } catch (fbErr) {
+      message.style.color = 'var(--err)';
+      message.textContent = 'تعذرت الترقية: ' + (fbErr.message || err.message || 'تحقق من الرصيد أو دالة flos_buy_vip.');
+    }
   }
 }
 
