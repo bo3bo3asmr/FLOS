@@ -70,6 +70,10 @@ button:disabled{opacity:.6}
 .ad[hidden]{display:none}
 .ad .card{max-width:340px;width:100%}
 .ad .big{font-size:3rem;font-weight:700;color:var(--plum)}
+.wait-box{margin:14px 0 6px;padding:14px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+.wait-box[hidden]{display:none}
+.wait-box small{display:block;color:var(--muted);font-size:.82rem;margin-bottom:4px}
+.wait-box strong{display:block;font-size:2rem;font-weight:700;color:var(--plum);direction:ltr;letter-spacing:.08em;font-variant-numeric:tabular-nums}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
 .stats div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
 .stats b{display:block;font-size:1.4rem;color:var(--plum);direction:ltr}
@@ -166,6 +170,10 @@ button.btn-trial-on{background:linear-gradient(135deg,#22C55E 0%,#15803D 100%);c
 <div class="page" id="p-tasks"><h2 data-t="tasks"></h2>
 <div class="empty" id="tLock">اشترك في أحد مستويات VIP للوصول إلى الاستثمار اليومي.</div>
 <div class="card" id="tCard"><p id="tProg">الاستحقاق اليومي متاح مرة واحدة فقط.</p>
+<div class="wait-box" id="waitCountdownBox" hidden>
+  <small>الوقت المتبقي لإتاحة الاستثمار التالي (03:00 UTC)</small>
+  <strong id="waitCountdownTimer">00:00:00</strong>
+</div>
 <p id="investmentStatus" class="hint">تستغرق جلسة الاستثمار 15 ثانية.</p>
 <button type="button" id="watch">ابدأ الاستثمار اليومي</button></div></div>
 <div class="page" id="p-team"><h2 data-t="team"></h2>
@@ -616,21 +624,30 @@ function renderTasks(){
   const locked = !activeAccess;
   $('tLock').style.display = locked ? 'block' : 'none';
   $('tCard').style.display = locked ? 'none' : 'block';
+  const waitBox = $('waitCountdownBox');
+  const waitTimer = $('waitCountdownTimer');
   if (!locked && !investmentBusy) {
     const baseVal = Number(CUR.lvl) >= 1 ? VIP_PRICES[Number(CUR.lvl)] : 1;
     const planName = Number(CUR.lvl) >= 1 ? `VIP ${CUR.lvl}` : 'VIP 0 (التجربة المجانية)';
     const claimedToday = hasClaimedCurrentUtcCycle();
     if (claimedToday) {
+      const rem = formatRemainingUntilReset();
+      if (waitBox) waitBox.hidden = false;
+      if (waitTimer) waitTimer.textContent = rem;
       $('watch').disabled = true;
-      $('watch').textContent = `تم استلام استحقاق اليوم (${formatRemainingUntilReset()})`;
-      $('tProg').textContent = `تم استلام استحقاق اليوم — يتجدد يومياً الساعة 03:00 صباحاً بتوقيت UTC (المتبقي: ${formatRemainingUntilReset()})`;
+      $('watch').textContent = `انتظر ${rem}`;
+      $('tProg').textContent = 'لا يمكنك استحقاق الاستثمار الآن. يتجدد يومياً الساعة 03:00 صباحاً بتوقيت UTC.';
     } else {
+      if (waitBox) waitBox.hidden = true;
       $('watch').disabled = false;
       $('watch').textContent = 'ابدأ الاستثمار اليومي';
       $('tProg').textContent = `مستواك الحالي: ${planName} — القيمة الحسابية اليومية: ${(baseVal*0.035).toFixed(3)} USDT (التجديد الساعة 03:00 UTC)`;
     }
   } else if (investmentBusy) {
+    if (waitBox) waitBox.hidden = true;
     $('watch').disabled = true;
+  } else {
+    if (waitBox) waitBox.hidden = true;
   }
   renderVipLevels();
 }
@@ -722,17 +739,24 @@ async function completeInvestment(){
     });
     if (error) throw error;
     if (data && data.ok === false) {
-      throw new Error(data.error || 'تم استلام استحقاق هذه الدورة بالفعل.');
+      const errTxt = String(data.error || 'تم استلام استحقاق هذه الدورة بالفعل.');
+      if (errTxt.includes('بالفعل') || errTxt.includes('03:00')) {
+        markCurrentUtcCycleClaimed();
+        investmentBusy = false;
+        $('investmentStatus').textContent = errTxt;
+        renderTasks();
+        return;
+      }
+      throw new Error(errTxt);
     }
     const nextBal = data && data.balance !== undefined ? Number(data.balance) : (CUR.bal + Number(data && data.reward ? data.reward : 0));
     setBal(nextBal);
     markCurrentUtcCycleClaimed();
     const rewardVal = data && data.reward !== undefined ? Number(data.reward) : 0;
     $('investmentStatus').textContent = `تم تسجيل الاستحقاق اليومي: ${rewardVal.toFixed(3)} USDT`;
-    $('tProg').textContent = `تم استلام استحقاق اليوم. يتجدد الزر الساعة 03:00 صباحاً بتوقيت UTC (المتبقي: ${formatRemainingUntilReset()})`;
-    $('watch').textContent = `تم استلام استحقاق اليوم (يتجدد ${formatRemainingUntilReset()})`;
-    $('watch').disabled = true;
     investmentSessionId = null;
+    investmentBusy = false;
+    renderTasks();
   } catch(err) {
     $('investmentStatus').textContent = 'لم يتم تسجيل الاستحقاق: ' + (err.message || 'حاول لاحقاً.');
     $('watch').textContent = 'إعادة المحاولة';
@@ -1213,6 +1237,12 @@ async function enterAccount(acc, isNew=false){
     ref: acc.referred_by || null,
     isOwner
   };
+  if (acc.last_claim_at) {
+    const claimMs = Date.parse(acc.last_claim_at);
+    if (Number.isFinite(claimMs) && getCurrentUtcCycleKey(claimMs) === getCurrentUtcCycleKey(Date.now())) {
+      markCurrentUtcCycleClaimed();
+    }
+  }
   if (!acc.ref_code) {
     try { await sb.from(TABLE).update({ref_code: rc}).eq('id', acc.id); } catch (x) {}
   }
