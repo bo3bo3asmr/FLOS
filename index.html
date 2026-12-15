@@ -1,938 +1,1333 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>FLOS 💰</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <style>
-    :root {
-      --bg-dark: #130b24;
-      --card-bg: #1e1338;
-      --card-border: #33225c;
-      --gold: #f5b915;
-      --gold-dark: #d99b00;
-      --text-main: #ffffff;
-      --text-muted: #b6accf;
-      --red-btn: #e52525;
-      --red-btn-dark: #b31414;
-      --green-btn: #16a34a;
-    }
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=theme-color content="#10051F"><meta name=description content="FLOS — تجربة مالية بطابع ذهبي وأرجواني"><link rel=icon type="image/svg+xml" href="assets/flos-logo.svg"><link rel=apple-touch-icon href="assets/flos-logo.svg"><link rel=manifest href="manifest.webmanifest"><style>:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#10051F;color:#FFF7DE}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<title>FLOS | تمويلك بطابع ذهبي</title>
+<meta property="og:title" content="FLOS">
+<meta property="og:description" content="تطبيق FLOS — هوية ذهبية وأرجوانية مستوحاة من النمو والازدهار.">
+<meta property="og:image" content="https://bo3bo3asmr.github.io/FLOS/assets/flos-logo.svg">
+<meta name="twitter:card" content="summary">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#10051F;--card:#1B0A30;--ink:#FFF7DE;--muted:#C3B3D2;--plum:#FFC928;--rose:#C52CFF;--leaf:#FFD95B;--line:#49206A;--err:#FF8278;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% -18%,#37105B 0,transparent 58%),var(--bg);color:var(--ink);font-family:"Readex Pro",Tahoma,Arial,sans-serif;line-height:1.6}
+main{max-width:440px;margin:0 auto;padding:28px 20px 40px}
+.brand{text-align:center;margin-bottom:20px}
+.brand img{width:100px;height:100px;object-fit:contain;filter:drop-shadow(0 8px 18px #8A12D655)}
+.brand h1{margin:4px 0 0;font-size:2.2rem;letter-spacing:.04em;color:var(--plum);font-weight:700;direction:ltr}
+.brand p{margin:0;color:var(--muted)}
+.brand #restoreOut{width:auto;margin-top:8px}
+form,.done{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;font-size:.9rem;margin:12px 0 4px;font-weight:500}
+input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit}
+input:focus{outline:2px solid var(--rose);border-color:transparent}
+input.bad{border-color:var(--err)}
+.err{color:var(--err);font-size:.8rem;min-height:1.1em;margin:2px 0 0}
+.hint{color:var(--muted);font-size:.8rem;margin:2px 0 0}
+button{width:100%;margin-top:18px;padding:13px;border:0;border-radius:14px;background:linear-gradient(135deg,#FFE56A 0%,#FFC107 55%,#F39A08 100%);color:#28103C;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 5px 16px #F5B91F24}
+button:disabled{opacity:.6}
+#msg,#lmsg{text-align:center;margin:10px 0 0;font-size:.9rem;color:var(--err)}
+.done{display:none;text-align:center}
+.home{display:none}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.logo{display:flex;align-items:center;gap:8px;font-size:1.6rem;font-weight:700;color:var(--plum);direction:ltr}
+.logo img{width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 3px 8px #8A12D655)}
+.acts{display:flex;gap:8px}
+.ic{width:auto;margin:0;padding:8px 12px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;position:relative;font-weight:500}
+.ic,.link,.nav button{box-shadow:none}
+.ic i{position:absolute;top:4px;inset-inline-end:4px;width:8px;height:8px;border-radius:50%;background:var(--rose)}
+.notes{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 14px;margin-bottom:14px}
+.notes p{margin:8px 0;font-size:.9rem}
+.hi{margin:0 0 12px;color:var(--muted)}
+.money{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:22px;border-radius:22px;background:linear-gradient(135deg,#290746,#6812A8 52%,#340858);box-shadow:inset 0 0 0 1px #D63CFF55,0 12px 30px #09021266}
+.mb{margin:0;padding:26px 10px;background:linear-gradient(135deg,#FFF080,#FFC21A 70%,#F49A05);color:#28103C;border-radius:16px;font-size:1.25rem}
+.soon{text-align:center;color:var(--muted);min-height:1.4em;font-size:.9rem}
+.bal{width:200px;height:200px;margin:10px auto 0;border-radius:50%;border:5px solid var(--plum);background:radial-gradient(circle at 35% 25%,#32134B,var(--card) 65%);display:flex;align-items:center;justify-content:center;text-align:center;box-shadow:0 0 0 3px #B32EFF30,0 0 28px #F5B91F22}
+.bal small{display:block;color:var(--muted)}
+.bal strong{display:block;font-size:2.2rem;direction:ltr}
+.link{background:transparent;color:var(--muted);font-weight:500}
+.home{padding-bottom:84px}
+.page{display:none}.page.on{display:block}
+.page h2{color:var(--plum);margin:6px 0 10px;font-size:1.3rem}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:28px;text-align:center;color:var(--muted)}
+.nav{position:fixed;bottom:0;left:0;right:0;display:none;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
+.nav button{margin:0;padding:6px 2px;background:transparent;color:var(--muted);font-size:.72rem;font-weight:500;border-radius:10px;line-height:1.3}
+.nav button b{display:block;font-size:1.25rem}
+.nav button.on{color:var(--plum);background:var(--bg)}
+.me{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;text-align:center}
+.me strong{display:block;font-size:1.3rem}
+.code{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;text-align:center;margin-bottom:14px}
+.code strong{display:block;font-size:1.8rem;letter-spacing:.2em;color:var(--plum);direction:ltr}
+.code button{width:auto;margin-top:8px;padding:8px 18px}
+.mem{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0;display:flex;justify-content:space-between}
+.mem span{color:var(--muted);font-size:.85rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;text-align:center}
+.card p{color:var(--muted)}
+.card+.card{margin-top:14px}
+.ad{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9;display:flex;align-items:center;justify-content:center;padding:20px}
+.ad[hidden]{display:none}
+.ad .card{max-width:340px;width:100%}
+.ad .big{font-size:3rem;font-weight:700;color:var(--plum)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.stats b{display:block;font-size:1.4rem;color:var(--plum);direction:ltr}
+.stats span{color:var(--muted);font-size:.8rem}
+.urow{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
+.urow .l{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.urow small{color:var(--muted)}
+.urow .a{display:flex;gap:8px;margin-top:8px}
+.urow .a input{flex:1}
+.urow .a button{width:auto;margin:0;padding:8px 14px}
+.tag{background:var(--plum);color:#28103C;border-radius:8px;padding:0 8px;font-size:.75rem;font-weight:700}
+.tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:5px;margin-bottom:14px}
+.tabs button{margin:0;padding:10px;background:transparent;color:var(--muted);border-radius:12px}
+.tabs button.on{background:linear-gradient(135deg,#FFE56A,#F5A90A);color:#28103C}
+.done h2{color:var(--leaf);margin:0 0 6px}
+#wdm .card{max-height:90vh;overflow:auto}
+#wdm .card label{text-align:start}
+#wdm .err{color:var(--err)}
+#wOk{color:var(--leaf)}
+.amt{display:flex;gap:8px;align-items:center}
+.amt button{width:auto;margin:0;padding:11px 16px}
+#wList{margin-top:12px}
+#dpm .card{max-height:90vh;overflow:auto}
+#dpm .card label{text-align:start}
+#dpm .err{color:var(--err)}
+#dpm .warn{color:var(--err);font-weight:500}
+#dOk{color:var(--leaf)}
+#dList{margin-top:12px}
+.adimg{display:block;max-width:100%;max-height:220px;margin:8px auto;border-radius:12px;object-fit:contain}
+.adimg[hidden]{display:none}
+.adlink{display:block;margin:8px 0;color:var(--plum);font-weight:500}
+.adlink[hidden]{display:none}
+.athumb{width:48px;height:48px;object-fit:cover;border-radius:8px}
+.addr{direction:ltr;word-break:break-all;background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:10px;font-size:.85rem;user-select:all;margin:8px 0}
+.dp-ctrl{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.dp-ctrl button{width:auto;margin:0;padding:9px 16px}
+.support-fab{position:fixed;z-index:8;inset-inline-end:18px;bottom:calc(86px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:8px;height:58px;padding:7px 12px 7px 8px;border:1px solid #4D9EEB55;border-radius:29px;background:#172B42;color:#fff;text-decoration:none;box-shadow:0 8px 24px #02081466;direction:rtl}
+.support-fab img{width:42px;height:42px;border-radius:50%;object-fit:cover;flex:none}
+.support-fab span{font-size:.82rem;font-weight:700;white-space:nowrap}
+.support-fab:hover,.support-fab:focus-visible{transform:translateY(-2px);border-color:#6AB7FF;outline:none}
+button.btn-red-trial{background:linear-gradient(135deg,#FF3B30 0%,#D91B1B 60%,#A81010 100%);color:#FFF7DE;box-shadow:0 5px 16px rgba(217,27,27,.35)}
+button.btn-trial-on{background:linear-gradient(135deg,#22C55E 0%,#15803D 100%);color:#FFF7DE;box-shadow:0 5px 16px rgba(21,128,61,.3)}
+.urow .a button.trial-btn{background:linear-gradient(135deg,#FF3B30 0%,#C81616 100%);color:#FFF7DE;box-shadow:none}
+.urow .a button.trial-btn.is-open{background:linear-gradient(135deg,#22C55E 0%,#15803D 100%);color:#FFF7DE;box-shadow:none}
+.trial-badge{display:inline-block;margin-inline-start:6px;padding:1px 8px;border-radius:8px;font-size:.75rem;font-weight:700;background:#FF3B30;color:#fff}
+.trial-badge.is-open{background:#16A34A;color:#fff}
+@media (min-width:441px){.support-fab{bottom:20px}}
+</style>
+</head><body>
+<main>
+<div class="brand">
+<img src="assets/flos-logo.svg" alt="شعار FLOS">
+<h1>flos</h1>
+<p id="brandGreeting">أهلاً بك</p>
+<button type="button" id="restoreOut" hidden>تسجيل الخروج</button>
+</div>
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Tahoma, Arial, sans-serif;
-    }
+<div class="tabs"><button type="button" id="tSign" class="on">إنشاء حساب</button><button type="button" id="tLog">تسجيل الدخول</button></div>
 
-    body {
-      background: radial-gradient(circle at top, #241347 0%, var(--bg-dark) 60%);
-      color: var(--text-main);
-      min-height: 100vh;
-      padding-bottom: 85px;
-    }
+<form id="f" novalidate>
+<div class="row">
+<div><label for="first">الاسم</label><input id="first" autocomplete="given-name"><p class="err"></p></div>
+<div><label for="father">اسم الأب</label><input id="father"><p class="err"></p></div>
+</div>
+<label for="family">النسبة (اسم العائلة)</label><input id="family" autocomplete="family-name"><p class="err"></p>
+<label for="phone">رقم الهاتف</label><input id="phone" type="tel" dir="ltr" autocomplete="tel" placeholder="+963 9xx xxx xxx"><p class="err"></p>
+<label for="email">البريد الإلكتروني</label><input id="email" type="email" dir="ltr" autocomplete="email"><p class="err"></p>
+<label for="dob">تاريخ الميلاد</label><input id="dob" type="date"><p class="err"></p>
+<label for="pw">كلمة السر</label><input id="pw" type="password" dir="ltr" autocomplete="new-password">
+<p class="hint">يجب أن تحتوي على حرف كبير واحد ورقم واحد على الأقل</p><p class="err"></p>
+<label for="ref">كود الدعوة (اختياري)</label><input id="ref" dir="ltr" maxlength="6" style="text-transform:uppercase"><p class="err"></p>
+<p class="hint">يظهر رقمك وبريدك لإدارة flos فقط للتواصل معك.</p>
+<button id="btn" type="submit">إنشاء الحساب</button>
+<p id="msg"></p>
+</form>
 
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 16px;
-      background: rgba(19, 11, 36, 0.9);
-      border-bottom: 1px solid var(--card-border);
-      position: sticky;
-      top: 0;
-      z-index: 50;
-    }
+<form id="lf" novalidate style="display:none">
+<label for="lid">رقم الهاتف أو البريد الإلكتروني</label><input id="lid" dir="ltr" autocomplete="username"><p class="err"></p>
+<label for="lpw">كلمة السر</label><input id="lpw" type="password" dir="ltr" autocomplete="current-password"><p class="err"></p>
+<button id="lbtn" type="submit">تسجيل الدخول</button>
+<p id="lmsg"></p>
+</form>
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 800;
-      font-size: 20px;
-      color: var(--gold);
-    }
+<section class="home" id="home">
+<header class="top"><div class="logo"><img src="assets/flos-logo.svg" alt="" aria-hidden="true"><span>FLOS</span></div>
+<div class="acts"><button type="button" id="adm" class="ic" hidden aria-label="لوحة التحكم">⚙️</button><button type="button" id="lang" class="ic">EN</button><button type="button" id="bell" class="ic" aria-label="الإشعارات">🔔<i id="dot" hidden></i></button></div></header>
+<div id="notes" class="notes" hidden></div>
+<div class="page on" id="p-home">
+<p id="hi" class="hi"></p>
+<div class="money"><button type="button" class="mb" id="wd">سحب</button><button type="button" class="mb" id="dp">إيداع</button></div>
+<p id="soon" class="soon"></p>
+<div class="bal"><div><small id="balL">رصيدك</small><strong id="balV">0.00</strong><span>USDT</span></div></div>
+</div>
+<div class="page" id="p-tasks"><h2 data-t="tasks"></h2>
+<div class="empty" id="tLock">اشترك في أحد مستويات VIP للوصول إلى الاستثمار اليومي.</div>
+<div class="card" id="tCard"><p id="tProg">الاستحقاق اليومي متاح مرة واحدة فقط.</p>
+<p id="investmentStatus" class="hint">تستغرق جلسة الاستثمار 15 ثانية.</p>
+<button type="button" id="watch">ابدأ الاستثمار اليومي</button></div></div>
+<div class="page" id="p-team"><h2 data-t="team"></h2>
+<div class="code"><small data-t="myCode"></small><strong id="myCode"></strong><button type="button" id="cp" data-t="copy"></button></div>
+<p><span data-t="count"></span>: <b id="tc">0</b></p>
+<p><span data-t="comm"></span>: <b id="cm" dir="ltr">0</b> USDT</p>
+<div class="card" id="tb"><strong data-t="tbT"></strong><p data-t="tbRule"></p><p id="tbP"></p>
+<button type="button" id="tbBtn" data-t="tbBtn" disabled></button><p id="tbMsg"></p></div>
+<div class="card" id="tv"><strong data-t="tvT"></strong><p data-t="tvRule"></p><p id="tvP"></p>
+<button type="button" id="tvBtn" data-t="tvBtn" disabled></button><p id="tvMsg"></p></div>
+<div id="teamList"></div><div class="empty" id="teamEmpty" data-t="teamE"></div></div>
+<div class="page" id="p-vip"><h2 data-t="vip"></h2>
+<p class="hint">مستويات العضوية والأسعار بالدولار USDT. تفاصيل أي عوائد تخضع لشروط البرنامج ومراجعته القانونية والمالية.</p>
+<div id="vipLevels"></div><p id="vipMessage" class="err" role="status"></p></div>
+<div class="page" id="p-me"><h2 data-t="me"></h2>
+<div class="me"><strong id="meName"></strong><p><span data-t="bal"></span>: <span id="meBal" dir="ltr"></span> USDT</p>
+<button type="button" id="out" class="link">تسجيل الخروج</button></div></div>
+<div class="page" id="p-admin"><h2>لوحة التحكم</h2>
+<div class="card" id="aGate"><label for="aPw">كلمة سر لوحة التحكم</label><input id="aPw" type="password" dir="ltr"><p class="err" id="aErr"></p><button type="button" id="aGo">فتح اللوحة</button></div>
+<div class="card" id="aChg" hidden><strong>غيّر كلمة سر لوحة التحكم</strong>
+<label for="aN1">كلمة السر الجديدة</label><input id="aN1" type="password" dir="ltr" autocomplete="new-password">
+<label for="aN2">أعد كتابتها</label><input id="aN2" type="password" dir="ltr" autocomplete="new-password">
+<p class="hint">8 أحرف أو أكثر، فيها حرف كبير ورقم على الأقل</p><p class="err" id="aCErr"></p>
+<button type="button" id="aSave">حفظ كلمة السر</button></div>
+<div id="aBody" hidden>
+<div class="stats"><div><b id="sU">0</b><span>المستخدمون</span></div><div><b id="sV">0</b><span>فتحوا المهام</span></div>
+<div><b id="sB">0</b><span>مجموع الأرصدة USDT</span></div><div><b id="sC">0</b><span>عمولات مستحقة USDT</span></div></div>
+<h3>إعداد الإيداع</h3>
+<div class="urow dp-ctrl">
+<div><strong id="dpStateLabel">حالة الإيداع: مغلق</strong><br><small id="dpStateHint">يمنع زر الإيداع حالياً ويعرض رسالة الإغلاق لجميع المستخدمين.</small></div>
+<button type="button" id="dpToggleBtn">فتح الإيداع</button>
+</div>
+<h3>المستخدمون</h3><div id="aU"></div>
+<div class="urow" id="aFlag"></div>
+<h3>الإعلانات</h3>
+<p class="hint" id="aTot"></p>
+<div class="urow"><label for="adT">اسم المنتج</label><input id="adT" maxlength="80">
+<label for="adL2">رابط المنتج (يبدأ بـ https://)</label><input id="adL2" dir="ltr" placeholder="https://">
+<label for="adF">صورة المنتج</label><input id="adF" type="file" accept="image/png,image/jpeg,image/webp">
+<button type="button" id="adAdd">إضافة الإعلان</button><p class="err" id="adErr"></p></div>
+<div id="aA"></div>
+<h3>طلبات إيداع بانتظار التأكيد</h3><div id="aD"></div>
+<h3>طلبات سحب بانتظار التحويل</h3><div id="aW"></div>
+<h3>عمولات بانتظار التحويل</h3><div id="aC"></div><button type="button" id="aChgBtn" class="link">تغيير كلمة سر اللوحة</button>
+<p id="aMsg" class="hint"></p></div></div>
+</section>
+<nav class="nav" id="nav">
+<button type="button" data-p="home" class="on"><b>🏠</b><span data-t="home"></span></button>
+<button type="button" data-p="tasks"><b>📋</b><span data-t="tasks"></span></button>
+<button type="button" data-p="team"><b>👥</b><span data-t="team"></span></button>
+<button type="button" data-p="vip"><b>👑</b><span data-t="vip"></span></button>
+<button type="button" data-p="me"><b>👤</b><span data-t="me"></span></button>
+</nav>
+<div class="ad" id="dpm" hidden><div class="card">
+<strong data-t="dpT"></strong>
+<p data-t="dpNet"></p>
+<div class="addr" id="dAddr">0x62274f0134d7f33069b8ca83c478361f6bb23e6f</div>
+<button type="button" id="dCopy" data-t="dCopy"></button>
+<p class="warn" data-t="dpMin"></p>
+<label for="dTx" data-t="dpTx"></label><input id="dTx" dir="ltr" autocomplete="off" placeholder="0x...">
+<p class="hint" data-t="dTxHint"></p>
+<p class="err" id="dErr"></p><p id="dOk"></p>
+<button type="button" id="dSend" data-t="wSend"></button>
+<button type="button" id="dClose" class="link" data-t="wCloseB"></button>
+<div id="dList"></div></div></div>
+<div class="ad" id="wdm" hidden><div class="card">
+<strong data-t="wdT"></strong>
+<label for="wAddr" data-t="wAddr"></label><input id="wAddr" dir="ltr" autocomplete="off">
+<label for="wAmt" data-t="wAmt"></label>
+<div class="amt"><input id="wAmt" type="number" inputmode="decimal" step="0.01" min="0" dir="ltr"><button type="button" id="wAll" data-t="wAll"></button></div>
+<p class="err" id="wErr"></p><p id="wOk"></p>
+<button type="button" id="wSend" data-t="wSend"></button>
+<button type="button" id="wClose" class="link" data-t="wCloseB"></button>
+<div id="wList"></div></div></div>
 
-    .brand-badge {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      border: 2px solid var(--gold);
-      background: linear-gradient(135deg, #2d1858, #140b29);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 900;
-      color: var(--gold);
-      font-size: 16px;
-    }
+<a class="support-fab" href="https://t.me/ROZ_FLOS" target="_blank" rel="noopener noreferrer" aria-label="خدمة العملاء" title="خدمة العملاء">
+  <img src="assets/telegram.svg" alt="" aria-hidden="true">
+  <span>خدمة العملاء</span>
+</a>
+</main>
 
-    .top-actions {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
+<script>
+const SUPABASE_URL = "https://abszjeqccihqczhawbqn.supabase.co";
+const SUPABASE_KEY = "sb_publishable_iKjye0xuYnbT_0YZ4_Fclg_avt_gWwV";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const TABLE = "FLOS";
 
-    .pill-btn {
-      background: #271947;
-      border: 1px solid var(--card-border);
-      color: #fff;
-      padding: 7px 12px;
-      border-radius: 10px;
-      font-size: 13px;
-      cursor: pointer;
-    }
+const OWNER_EMAIL_HASH = "07d4fcc20d39652dd0b34de2c5c9826ce397e54825e97d9f8281fb179fc50256";
+const OWNER_PHONE_HASH = "2c0a03cb66ea9e4fdcc69e40869813c7c0510ac325c2cbdeab9c304c77ff52ff";
+const OWNER_ID = "1";
+const USER_STORAGE_KEY = "flos_uid";
+const DP_STORAGE_KEY = "flos_deposit_open_v1";
+const DP_FLAG_KEY = "__FLOS_DEPOSIT_OPEN__";
+const ID_START = 57846;
+const ID_COUNTER_KEY = "__FLOS_ID_COUNTER__";
+let ID_COUNTER_ROW = null;
+const REQ_PREFIX_DEP = "__FLOS_REQ_DEP__";
+const REQ_PREFIX_WD = "__FLOS_REQ_WD__";
 
-    .pill-btn.admin-pill {
-      background: linear-gradient(135deg, #f5b915, #d99b00);
-      color: #140b29;
-      font-weight: 800;
-      border: none;
-    }
+function parseReqPayload(row){
+  try {
+    const raw = String(row.ref_code || '');
+    const obj = JSON.parse(raw);
+    return obj && typeof obj === 'object' ? obj : null;
+  } catch (x) {
+    return null;
+  }
+}
 
-    .container {
-      max-width: 480px;
-      margin: 0 auto;
-      padding: 16px;
-    }
+async function fetchAllRequests(){
+  try {
+    const { data, error } = await sb.from(TABLE)
+      .select('id, first_name, balance, ref_code, created_at')
+      .or(`first_name.like.${REQ_PREFIX_DEP}%,first_name.like.${REQ_PREFIX_WD}%`)
+      .order('id', { ascending: false });
+    if (error || !Array.isArray(data)) return [];
+    return data.map(row => {
+      const p = parseReqPayload(row);
+      const isDep = String(row.first_name || '').startsWith(REQ_PREFIX_DEP);
+      return {
+        rowId: row.id,
+        type: isDep ? 'deposit' : 'withdraw',
+        userId: p && p.userId != null ? String(p.userId) : '',
+        ownerId: p && p.ownerId != null ? String(p.ownerId) : '',
+        userName: (p && p.userName) || 'مستخدم',
+        amount: p && Number.isFinite(Number(p.amount)) ? Math.round(Number(p.amount) * 1000) / 1000 : (Number(row.balance) || 0),
+        txHash: (p && p.txHash) || '',
+        address: (p && p.address) || '',
+        status: (p && p.status) || 'pending',
+        createdAt: (p && p.createdAt) || (row.created_at || '').slice(0, 19).replace('T', ' ')
+      };
+    });
+  } catch (x) {
+    return [];
+  }
+}
 
-    .page {
-      display: none;
-    }
+async function renderUserRequestLists(){
+  if (!CUR.id) return;
+  const all = await fetchAllRequests();
+  const mine = all.filter(r => String(r.userId) === String(CUR.id));
+  const deps = mine.filter(r => r.type === 'deposit');
+  const wds = mine.filter(r => r.type === 'withdraw');
+  const t = T[L];
 
-    .page.active {
-      display: block;
-    }
+  const statusText = st => st === 'approved' ? t.wPaid : (st === 'rejected' ? t.wRej : t.wPend);
 
-    .page-title {
-      font-size: 24px;
-      font-weight: 800;
-      color: var(--gold);
-      margin-bottom: 8px;
-    }
-
-    .page-sub {
-      font-size: 13px;
-      color: var(--text-muted);
-      line-height: 1.6;
-      margin-bottom: 16px;
-    }
-
-    .card {
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      border-radius: 18px;
-      padding: 18px;
-      margin-bottom: 14px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
-    }
-
-    .vip-card {
-      text-align: center;
-    }
-
-    .vip-name {
-      font-size: 19px;
-      font-weight: 800;
-      margin-bottom: 10px;
-      color: #fff;
-    }
-
-    .vip-detail {
-      font-size: 14px;
-      color: #e2dcf5;
-      margin-bottom: 10px;
-    }
-
-    .btn {
-      width: 100%;
-      padding: 13px;
-      border: none;
-      border-radius: 12px;
-      font-size: 15px;
-      font-weight: 800;
-      cursor: pointer;
-      transition: transform 0.12s ease, opacity 0.15s ease;
-    }
-
-    .btn:active {
-      transform: scale(0.98);
-    }
-
-    .btn-gold {
-      background: linear-gradient(180deg, var(--gold) 0%, var(--gold-dark) 100%);
-      color: #150c2b;
-    }
-
-    .btn-red {
-      background: linear-gradient(180deg, var(--red-btn) 0%, var(--red-btn-dark) 100%);
-      color: #ffffff;
-      box-shadow: 0 4px 14px rgba(229, 37, 37, 0.35);
-    }
-
-    .btn-owned {
-      background: #2b204a;
-      color: #9f94bd;
-      border: 1px solid #453573;
-      cursor: default;
-    }
-
-    .stat-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .stat-box {
-      background: #170e2e;
-      border: 1px solid var(--card-border);
-      border-radius: 14px;
-      padding: 12px;
-      text-align: center;
-    }
-
-    .stat-label {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-bottom: 4px;
-    }
-
-    .stat-val {
-      font-size: 18px;
-      font-weight: 800;
-      color: var(--gold);
-    }
-
-    .input-field {
-      width: 100%;
-      padding: 12px;
-      border-radius: 12px;
-      border: 1px solid var(--card-border);
-      background: #140c29;
-      color: #fff;
-      font-size: 14px;
-      margin-bottom: 10px;
-    }
-
-    .admin-user-row {
-      background: #160d2b;
-      border: 1px solid var(--card-border);
-      border-radius: 14px;
-      padding: 12px;
-      margin-bottom: 10px;
-    }
-
-    .admin-user-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-      gap: 8px;
-    }
-
-    .admin-user-name {
-      font-weight: 700;
-      font-size: 14px;
-      color: #fff;
-    }
-
-    .admin-user-meta {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-bottom: 10px;
-    }
-
-    .admin-actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .mini-btn {
-      padding: 8px 12px;
-      border-radius: 9px;
-      border: none;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .mini-deposit {
-      background: var(--gold);
-      color: #140b29;
-    }
-
-    .mini-trial-off {
-      background: var(--red-btn);
-      color: #fff;
-    }
-
-    .mini-trial-on {
-      background: var(--green-btn);
-      color: #fff;
-    }
-
-    .bottom-nav {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background: #170e2e;
-      border-top: 1px solid var(--card-border);
-      display: flex;
-      justify-content: space-around;
-      padding: 8px 4px;
-      z-index: 60;
-    }
-
-    .nav-item {
-      background: none;
-      border: none;
-      color: var(--text-muted);
-      font-size: 11px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      cursor: pointer;
-      padding: 4px 8px;
-    }
-
-    .nav-item.active {
-      color: var(--gold);
-      font-weight: 800;
-    }
-
-    .nav-icon {
-      font-size: 18px;
-    }
-
-    .toast {
-      position: fixed;
-      top: 70px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #27184a;
-      border: 1px solid var(--gold);
-      color: #fff;
-      padding: 10px 18px;
-      border-radius: 12px;
-      font-size: 13px;
-      z-index: 100;
-      display: none;
-      text-align: center;
-      max-width: 90%;
-      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.5);
-    }
-
-    .setup-banner {
-      background: rgba(229, 37, 37, 0.15);
-      border: 1px solid var(--red-btn);
-      color: #ffd6d6;
-      padding: 12px;
-      border-radius: 12px;
-      font-size: 12px;
-      margin-bottom: 14px;
-      line-height: 1.6;
-    }
-  </style>
-</head>
-<body>
-
-  <div id="toast" class="toast"></div>
-
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-badge">F</div>
-      <span>FLOS</span>
-    </div>
-    <div class="top-actions">
-      <button class="pill-btn admin-pill" id="adminTabBtn" onclick="switchPage('admin')">لوحة التحكم</button>
-      <button class="pill-btn" onclick="refreshUserData()">تحديث</button>
-    </div>
-  </header>
-
-  <main class="container">
-    <div id="configWarning" class="setup-banner" style="display:none;">
-      تنبيه: يرجى وضع رابط مشروع Supabase ومفتاح <code>anon key</code> في أعلى كود JavaScript داخل هذا الملف لربطه بقاعدة بياناتك مباشرة.
-    </div>
-
-    <!-- صفحة تسجيل الدخول / التسجيل -->
-    <section id="page-auth" class="page">
-      <div class="card">
-        <h2 class="page-title">مرحباً بك في FLOS</h2>
-        <p class="page-sub">سجّل الدخول برقم حسابك أو أنشئ حساباً جديداً للبدء.</p>
-        <input type="text" id="authUserInput" class="input-field" placeholder="رقم المستخدم أو الاسم أو البريد" />
-        <input type="password" id="authPassInput" class="input-field" placeholder="كلمة المرور" />
-        <button class="btn btn-gold" onclick="handleLogin()" style="margin-bottom: 8px;">تسجيل الدخول</button>
-        <button class="btn btn-owned" onclick="handleRegister()">إنشاء حساب جديد</button>
-      </div>
-    </section>
-
-    <!-- الصفحة الرئيسية -->
-    <section id="page-home" class="page active">
-      <h1 class="page-title">البيت</h1>
-      <p class="page-sub">منصة FLOS للاستثمار والمهام اليومية بعائد 3.5% يومياً.</p>
-
-      <div class="stat-grid">
-        <div class="stat-box">
-          <div class="stat-label">الرصيد الحالي</div>
-          <div class="stat-val" id="homeBalance">0.000 USDT</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">المستوى النشط</div>
-          <div class="stat-val" id="homeVip">غير مشترك</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">الربح اليومي</div>
-          <div class="stat-val" id="homeDailyProfit">0.000 USDT</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">رقم الحساب</div>
-          <div class="stat-val" id="homeUserId">---</div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3 style="margin-bottom:8px; color:var(--gold);">حالة التجربة المجانية (VIP 0)</h3>
-        <p id="trialStatusText" style="font-size:13px; color:var(--text-muted); line-height:1.6;">
-          التجربة المجانية مقفلة حالياً وتُفعّل حصرياً بأمر من المالك.
-        </p>
-      </div>
-    </section>
-
-    <!-- صفحة المهام -->
-    <section id="page-tasks" class="page">
-      <h1 class="page-title">المهام اليومية</h1>
-      <p class="page-sub">أكمل مهمتك اليومية واستلم استحقاقك مباشرة في رصيدك.</p>
-
-      <div class="card">
-        <div class="vip-name" id="taskPlanTitle">المستوى الحالي: غير مشترك</div>
-        <div class="vip-detail" id="taskRewardText">الاستحقاق اليومي: 0.000 USDT</div>
-        <div class="vip-detail" id="taskDoneCount">المهام المنجزة اليوم: 0</div>
-        <button class="btn btn-gold" id="startTaskBtn" onclick="runDailyTask()">بدء المهمة وتسجيل الاستحقاق</button>
-      </div>
-    </section>
-
-    <!-- صفحة كبار الشخصيات VIP -->
-    <section id="page-vip" class="page">
-      <h1 class="page-title">كبار الشخصيات</h1>
-      <p class="page-sub">مستويات العضوية والأسعار بالدولار USDT. تفاصيل أي عوائد تخضع لشروط البرنامج ومراجعته القانونية والمالية.</p>
-      <div id="vipListContainer"></div>
-    </section>
-
-    <!-- صفحة الفريق -->
-    <section id="page-team" class="page">
-      <h1 class="page-title">الفريق</h1>
-      <p class="page-sub">شارك رمز الدعوة الخاص بك مع أصدقائك.</p>
-      <div class="card" style="text-align:center;">
-        <div class="stat-label">كود الدعوة الخاص بك</div>
-        <div class="stat-val" id="inviteCodeDisplay" style="font-size:24px; letter-spacing:3px; margin:10px 0;">6ED371</div>
-        <button class="btn btn-gold" onclick="copyInviteCode()">نسخ الكود</button>
-      </div>
-    </section>
-
-    <!-- صفحة حسابي الشخصي -->
-    <section id="page-profile" class="page">
-      <h1 class="page-title">حسابي الشخصي</h1>
-      <div class="card">
-        <div class="vip-detail">معرّف المستخدم: <strong id="profId">---</strong></div>
-        <div class="vip-detail">الرصيد: <strong id="profBalance">0.000 USDT</strong></div>
-        <div class="vip-detail">المستوى: <strong id="profVip">غير مشترك</strong></div>
-        <button class="btn btn-red" style="margin-top:12px;" onclick="logoutUser()">تسجيل الخروج</button>
-      </div>
-    </section>
-
-    <!-- صفحة لوحة التحكم للمالك -->
-    <section id="page-admin" class="page">
-      <h1 class="page-title">لوحة تحكم المالك</h1>
-      <p class="page-sub">إدارة حسابات المستخدمين، الإيداع، وتفعيل أو إغلاق التجربة المجانية (VIP 0) بأمر مباشر.</p>
-
-      <div class="card">
-        <input type="text" id="adminSearchInput" class="input-field" placeholder="ابحث برقم المستخدم أو الاسم..." oninput="renderAdminUsers()" />
-        <button class="btn btn-gold" onclick="loadAllUsersForAdmin()" style="margin-bottom:12px;">تحديث قائمة المستخدمين</button>
-        <div id="adminUsersList">جاري تحميل المستخدمين...</div>
-      </div>
-    </section>
-  </main>
-
-  <nav class="bottom-nav">
-    <button class="nav-item active" data-page="home" onclick="switchPage('home')">
-      <span class="nav-icon">🏠</span>
-      <span>البيت</span>
-    </button>
-    <button class="nav-item" data-page="tasks" onclick="switchPage('tasks')">
-      <span class="nav-icon">📋</span>
-      <span>المهام</span>
-    </button>
-    <button class="nav-item" data-page="team" onclick="switchPage('team')">
-      <span class="nav-icon">👥</span>
-      <span>الفريق</span>
-    </button>
-    <button class="nav-item" data-page="vip" onclick="switchPage('vip')">
-      <span class="nav-icon">👑</span>
-      <span>كبار الشخصيات</span>
-    </button>
-    <button class="nav-item" data-page="profile" onclick="switchPage('profile')">
-      <span class="nav-icon">👤</span>
-      <span>حسابي الشخصي</span>
-    </button>
-  </nav>
-
-  <script>
-    // =========================================================
-    // 1. إعدادات الاتصال بقاعدة بيانات Supabase (ضع بيانات مشروعك هنا)
-    // =========================================================
-    const SUPABASE_URL = "https://abszjeqccihqczhawbqn.supabase.co";
-    const SUPABASE_ANON_KEY = "Sb_publishable_iKjye0xuYnbT_0YZ4_Fclg_avt_gWwV";
-
-    let supabaseClient = null;
-    if (SUPABASE_URL.startsWith("http") && SUPABASE_ANON_KEY.length > 20) {
-      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const dBox = $('dList');
+  if (dBox) {
+    if (!deps.length) {
+      dBox.replaceChildren();
     } else {
-      document.getElementById("configWarning").style.display = "block";
-    }
-
-    // مستويات VIP (VIP 0 بدون سعر ومقفل افتراضياً، وVIP 1 إلى VIP 30 بأسعارها وعائد 3.5%)
-    const VIP_TIERS = [
-      { level: 0, title: "VIP 0", price: 0, dailyProfit: 0.035, isFreeTrial: true },
-      { level: 1, title: "VIP 1", price: 3.00, dailyProfit: 0.105 },
-      { level: 2, title: "VIP 2", price: 5.00, dailyProfit: 0.175 },
-      { level: 3, title: "VIP 3", price: 10.00, dailyProfit: 0.350 },
-      { level: 4, title: "VIP 4", price: 20.00, dailyProfit: 0.700 },
-      { level: 5, title: "VIP 5", price: 50.00, dailyProfit: 1.750 },
-      { level: 6, title: "VIP 6", price: 100.00, dailyProfit: 3.500 },
-      { level: 7, title: "VIP 7", price: 200.00, dailyProfit: 7.000 },
-      { level: 8, title: "VIP 8", price: 350.00, dailyProfit: 12.250 },
-      { level: 9, title: "VIP 9", price: 500.00, dailyProfit: 17.500 },
-      { level: 10, title: "VIP 10", price: 800.00, dailyProfit: 28.000 },
-      { level: 11, title: "VIP 11", price: 1200.00, dailyProfit: 42.000 },
-      { level: 12, title: "VIP 12", price: 1600.00, dailyProfit: 56.000 },
-      { level: 13, title: "VIP 13", price: 2000.00, dailyProfit: 70.000 },
-      { level: 14, title: "VIP 14", price: 2500.00, dailyProfit: 87.500 },
-      { level: 15, title: "VIP 15", price: 3000.00, dailyProfit: 105.000 },
-      { level: 16, title: "VIP 16", price: 3500.00, dailyProfit: 122.500 },
-      { level: 17, title: "VIP 17", price: 4000.00, dailyProfit: 140.000 },
-      { level: 18, title: "VIP 18", price: 4500.00, dailyProfit: 157.500 },
-      { level: 19, title: "VIP 19", price: 5000.00, dailyProfit: 175.000 },
-      { level: 20, title: "VIP 20", price: 6000.00, dailyProfit: 210.000 },
-      { level: 21, title: "VIP 21", price: 7000.00, dailyProfit: 245.000 },
-      { level: 22, title: "VIP 22", price: 8000.00, dailyProfit: 280.000 },
-      { level: 23, title: "VIP 23", price: 9000.00, dailyProfit: 315.000 },
-      { level: 24, title: "VIP 24", price: 10000.00, dailyProfit: 350.000 },
-      { level: 25, title: "VIP 25", price: 12000.00, dailyProfit: 420.000 },
-      { level: 26, title: "VIP 26", price: 14000.00, dailyProfit: 490.000 },
-      { level: 27, title: "VIP 27", price: 16000.00, dailyProfit: 560.000 },
-      { level: 28, title: "VIP 28", price: 18000.00, dailyProfit: 630.000 },
-      { level: 29, title: "VIP 29", price: 20000.00, dailyProfit: 700.000 },
-      { level: 30, title: "VIP 30", price: 25000.00, dailyProfit: 875.000 }
-    ];
-
-    let currentUser = JSON.parse(localStorage.getItem("flos_user") || "null") || {
-      id: "57846",
-      user_id: "57846",
-      username: "مستخدم تجريبي",
-      balance: 0,
-      vip_level: -1,
-      vip0_unlocked: false,
-      daily_profit: 0,
-      tasks_done_today: 0
-    };
-
-    let allUsersCache = [];
-
-    function showToast(msg) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.style.display = "block";
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => {
-        el.style.display = "none";
-      }, 3500);
-    }
-
-    function switchPage(pageName) {
-      document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
-      const target = document.getElementById("page-" + pageName);
-      if (target) target.classList.add("active");
-
-      document.querySelectorAll(".nav-item").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.page === pageName);
+      const title = el('p', 'hint', t.dRecent);
+      const items = deps.map(r => {
+        const item = el('div', 'mem');
+        const left = el('span', null, (r.txHash ? r.txHash.slice(0, 12) + '…' : t.dN) + (r.amount > 0 ? ' (' + r.amount + ' USDT)' : ''));
+        const right = el('b', null, statusText(r.status));
+        item.append(left, right);
+        return item;
       });
-
-      if (pageName === "vip") renderVipCards();
-      if (pageName === "admin") loadAllUsersForAdmin();
-      updateUI();
+      dBox.replaceChildren(title, ...items);
     }
+  }
 
-    function getUserIdStr(user) {
-      return String(user.user_id || user.id || "");
-    }
-
-    function isTrialUnlocked(user) {
-      return Boolean(user.vip0_unlocked) || Number(user.vip_level) === 0;
-    }
-
-    function updateUI() {
-      const uid = getUserIdStr(currentUser);
-      const bal = Number(currentUser.balance || 0).toFixed(3);
-      const vipLvl = Number(currentUser.vip_level ?? -1);
-      const trialOpen = isTrialUnlocked(currentUser);
-
-      let vipLabel = "غير مشترك";
-      let profitVal = Number(currentUser.daily_profit || 0);
-
-      if (vipLvl > 0) {
-        vipLabel = "VIP " + vipLvl;
-      } else if (trialOpen) {
-        vipLabel = "التجربة المجانية (VIP 0)";
-        if (profitVal <= 0) profitVal = 0.035;
-      }
-
-      document.getElementById("homeBalance").textContent = bal + " USDT";
-      document.getElementById("homeVip").textContent = vipLabel;
-      document.getElementById("homeDailyProfit").textContent = profitVal.toFixed(3) + " USDT";
-      document.getElementById("homeUserId").textContent = uid || "---";
-
-      document.getElementById("profId").textContent = uid || "---";
-      document.getElementById("profBalance").textContent = bal + " USDT";
-      document.getElementById("profVip").textContent = vipLabel;
-
-      document.getElementById("taskPlanTitle").textContent = "المستوى الحالي: " + vipLabel;
-      document.getElementById("taskRewardText").textContent = "الاستحقاق اليومي: " + profitVal.toFixed(3) + " USDT";
-      document.getElementById("taskDoneCount").textContent = "المهام المنجزة اليوم: " + (currentUser.tasks_done_today || 0);
-
-      const trialText = document.getElementById("trialStatusText");
-      if (trialOpen) {
-        trialText.innerHTML = '<span style="color:#4ade80;font-weight:bold;">تم تفعيل التجربة المجانية (VIP 0) لحسابك من قبل المالك!</span> يمكنك الآن تنفيذ مهامك اليومية.';
-      } else {
-        trialText.textContent = "التجربة المجانية (VIP 0) مقفلة افتراضياً وتُفعّل حصرياً بأمر من المالك.";
-      }
-    }
-
-    function renderVipCards() {
-      const container = document.getElementById("vipListContainer");
-      const currentVip = Number(currentUser.vip_level ?? -1);
-      const trialOpen = isTrialUnlocked(currentUser);
-
-      container.innerHTML = VIP_TIERS.map(tier => {
-        if (tier.isFreeTrial) {
-          // VIP 0: بدون سطر السعر نهائياً، وبزر أحمر مكتوب عليه "التجربة المجانية"
-          const statusNote = trialOpen
-            ? '<div class="vip-detail" style="color:#4ade80;font-weight:700;">مفعّلة بأمر من المالك</div>'
-            : "";
-          return `
-            <div class="card vip-card">
-              <div class="vip-name">VIP 0</div>
-              ${statusNote}
-              <div class="vip-detail">القيمة الحسابية عند نسبة 3.5%: ${tier.dailyProfit.toFixed(3)} USDT يومياً</div>
-              <button class="btn btn-red" onclick="handleVip0Click()">التجربة المجانية</button>
-            </div>
-          `;
-        }
-
-        const isOwned = currentVip === tier.level;
-        const btnClass = isOwned ? "btn btn-owned" : "btn btn-gold";
-        const btnText = isOwned ? `مفعّل حالياً (VIP ${tier.level})` : `الترقية إلى VIP ${tier.level}`;
-
-        return `
-          <div class="card vip-card">
-            <div class="vip-name">${tier.title}</div>
-            <div class="vip-detail">السعر: USDT ${tier.price.toFixed(2)}</div>
-            <div class="vip-detail">القيمة الحسابية عند نسبة 3.5%: ${tier.dailyProfit.toFixed(3)} USDT يومياً</div>
-            <button class="${btnClass}" ${isOwned ? "disabled" : ""} onclick="buyVipLevel(${tier.level}, ${tier.price})">
-              ${btnText}
-            </button>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function handleVip0Click() {
-      if (isTrialUnlocked(currentUser)) {
-        showToast("التجربة المجانية مفعّلة لحسابك! انتقل إلى صفحة المهام لبدء الربح.");
-        switchPage("tasks");
-      } else {
-        showToast("التجربة المجانية (VIP 0) مقفلة حالياً وتُفتح بأمر مباشر من المالك فقط.");
-      }
-    }
-
-    async function buyVipLevel(level, price) {
-      if (!supabaseClient) {
-        showToast("يرجى ربط Supabase أولاً في ملف index.html");
-        return;
-      }
-
-      const uid = getUserIdStr(currentUser);
-      const { data, error } = await supabaseClient.rpc("buy_vip_level", {
-        p_user_id: uid,
-        p_new_vip: level,
-        p_price: price
+  const wBox = $('wList');
+  if (wBox) {
+    if (!wds.length) {
+      wBox.replaceChildren();
+    } else {
+      const title = el('p', 'hint', t.wRecent);
+      const items = wds.map(r => {
+        const item = el('div', 'mem');
+        const left = el('span', null, r.amount.toFixed(3) + ' USDT • ' + (r.address ? r.address.slice(0, 14) + '…' : ''));
+        const right = el('b', null, statusText(r.status));
+        item.append(left, right);
+        return item;
       });
-
-      if (error) {
-        showToast("خطأ: " + error.message);
-        return;
-      }
-
-      if (data && data.ok === false) {
-        showToast(data.error || "تعذر إتمام الترقية");
-        return;
-      }
-
-      showToast("تمت الترقية إلى VIP " + level + " بنجاح!");
-      await refreshUserData();
-      renderVipCards();
+      wBox.replaceChildren(title, ...items);
     }
+  }
+}
 
-    async function runDailyTask() {
-      const vipLvl = Number(currentUser.vip_level ?? -1);
-      const trialOpen = isTrialUnlocked(currentUser);
 
-      if (vipLvl < 0 && !trialOpen) {
-        showToast("يجب تفعيل التجربة المجانية من المالك أو شراء مستوى VIP أولاً.");
-        return;
-      }
+document.documentElement.lang='ar';document.documentElement.dir='rtl';
+const $ = id => document.getElementById(id);
+const setErr = (id, t) => { const el = $(id); el.classList.toggle('bad', !!t);
+  let p = el.nextElementSibling; while (p && !p.classList.contains('err')) p = p.nextElementSibling; p.textContent = t || ''; return !t; };
+const normPhone = p => p.replace(/[\s-]/g,'').replace(/^00/,'+');
+const normEmail = e => e.trim().toLowerCase();
+async function hash(t){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+function age(d){ const b = new Date(d), n = new Date(); let a = n.getFullYear()-b.getFullYear();
+  if (n.getMonth()<b.getMonth() || (n.getMonth()===b.getMonth() && n.getDate()<b.getDate())) a--; return a; }
 
-      if (!supabaseClient) {
-        showToast("يرجى ربط Supabase أولاً في ملف index.html");
-        return;
-      }
+function tab(sign){ $('tSign').classList.toggle('on',sign); $('tLog').classList.toggle('on',!sign);
+  $('f').style.display = sign?'block':'none'; $('lf').style.display = sign?'none':'block'; }
+$('tSign').onclick = () => tab(true); $('tLog').onclick = () => tab(false);
 
-      const uid = getUserIdStr(currentUser);
-      const { data, error } = await supabaseClient.rpc("flos_complete_investment", {
-        p_user_id: uid
-      });
+const T = {
+  ar:{wd:'سحب',dp:'إيداع',bal:'رصيدك',out:'تسجيل الخروج',hi:n=>'أهلاً '+n,soon:'هذه الميزة قريباً',bonus:'أُضيف 0.20 USDT إلى رصيدك',none:'لا توجد إشعارات',lang:'EN',
+    home:'البيت',tasks:'المهام',team:'الفريق',vip:'كبار الشخصيات',me:'حسابي الشخصي',
+    tasksE:'لا توجد مهام بعد',teamE:'لم ينضم أحد إلى فريقك بعد',vipE:'مستويات كبار الشخصيات ستظهر هنا',
+    myCode:'كود الدعوة الخاص بك',copy:'نسخ الكود',copied:'تم النسخ',count:'عدد أعضاء فريقك',
+    vipT:'افتح المهام اليومية',vipD:'ادفع 10 USDT مرة واحدة لتفتح 5 إعلانات يومياً (إعلان كل 4.8 ساعات) بربح 0.20 USDT لكل إعلان (1.00 USDT في اليوم)',
+    unlock:'افتح المهام بـ 10 USDT',vipOn:'أنت من كبار الشخصيات ✓',noBal:'رصيدك غير كافٍ، أودع أولاً',
+    locked:'افتح المهام من صفحة كبار الشخصيات',watch:'شاهد الإعلان',next:'الإعلان التالي بعد ',prog:'ربح كل إعلان: 0.20 USDT',
+    adL:'إعلان تجريبي',close:'استلام الربح',comm:'عمولاتك المستحقة',
+    vip2T:'الاشتراك الذهبي',vip2D:'ادفع 20 USDT مرة واحدة لتفتح 15 إعلاناً يومياً: 5 إعلانات كل 8 ساعات، بربح 0.20 USDT لكل إعلان (3.00 USDT يومياً)',
+    unlock2:'اشترك بـ 20 USDT',vip2On:'اشتراكك الذهبي مفعّل ✓',left:'المتبقي الآن: ',
+    wdT:'طلب سحب',wAddr:'رابط حساب الاستلام',wAmt:'الكمية (USDT)',wAll:'الكل',wSend:'إرسال',wCloseB:'إغلاق',
+    wRecent:'طلباتك الأخيرة',wPend:'قيد المراجعة',wPaid:'تم التحويل',wRej:'مرفوض وأُعيد الرصيد',
+    wBadAddr:'أدخل رابط حساب الاستلام',wBadAmt:'أدخل كمية صحيحة',wMore:'الكمية أكبر من رصيدك',
+    wSent:'تم إرسال طلبك وسيراجعه فريق flos',wFail:'تعذّر إرسال الطلب. حاول مرة أخرى.',wN:'طلب سحب',
+    dpT:'إيداع USDT',dpNet:'أرسل USDT على شبكة BEP20 فقط إلى هذا العنوان:',dCopy:'نسخ العنوان',dpMin:'ملاحظة: أي مبلغ أقل من 10 USDT لن يصل، وأنت المسؤول عن ذلك.',
+    dpTx:'رمز المعاملة',dTxHint:'أضفه بعد الإيداع. سيراجعه فريق flos ثم يُضاف الرصيد إلى حسابك.',dBadTx:'أدخل رمز معاملة صحيحاً (يبدأ بـ 0x ويتكون من 66 حرفاً)',
+    dDup:'أرسلت رمز المعاملة هذا من قبل',dSent:'تم إرسال رمز المعاملة وسيراجعه فريق flos',dRecent:'طلبات إيداعك الأخيرة',dN:'إيداع',dOkS:'تمت إضافة الرصيد',dRejS:'مرفوض',dClosed:'الإيداع غير متاح حالياً',
+    tbT:'مكافأة الفريق اليومية',tbRule:'عندما يكون 10 من أعضاء فريقك نشطين (فعّلوا المهام وشاهدوا إعلاناً خلال آخر 24 ساعة) تستلم 1 USDT مرة كل 24 ساعة.',
+    tbBtn:'استلم مكافأة اليوم',tbCnt:'الأعضاء النشطون: ',tbWait:'المكافأة التالية بعد ',tbDone:'أُضيف 1 USDT إلى رصيدك',tbFail:'تعذّر الاستلام. حاول مرة أخرى.',adVisit:'زيارة المنتج',adRule:'ابقَ في هذه الصفحة حتى ينتهي العدّاد. إذا غادرتها يبدأ من جديد، ولا يُضاف الربح قبل اكتمال المشاهدة.',
+    tvT:'أرباح مشاهدات فريقك',tvRule:'تربح 1 سنت (0.01 USDT) عن كل إعلان يكمل مشاهدته عضو دعوته مباشرة.',tvBtn:'استلم أرباح الفريق',
+    tvEarn:'المستلم سابقاً: ',tvPend:'مستحق الآن: ',tvDone:'أُضيفت أرباح مشاهدات فريقك إلى رصيدك'},
+  en:{wd:'Withdraw',dp:'Deposit',bal:'Your balance',out:'Log out',hi:n=>'Hello, '+n,soon:'This feature is coming soon',bonus:'0.20 USDT was added to your balance',none:'No notifications',lang:'عربي',
+    home:'Home',tasks:'Tasks',team:'Team',vip:'VIP',me:'My account',
+    tasksE:'No tasks yet',teamE:'No one has joined your team yet',vipE:'VIP levels will appear here',
+    myCode:'Your invite code',copy:'Copy code',copied:'Copied',count:'Team members',
+    vipT:'Unlock daily tasks',vipD:'Pay 10 USDT once to unlock 5 ads a day (one every 4.8 hours) earning 0.20 USDT per ad (1.00 USDT a day)',
+    unlock:'Unlock tasks for 10 USDT',vipOn:'You are a VIP ✓',noBal:'Not enough balance. Deposit first',
+    locked:'Unlock tasks from the VIP page',watch:'Watch ad',next:'Next ad in ',prog:'Each ad earns 0.20 USDT',
+    adL:'Sample ad',close:'Collect reward',comm:'Your pending commissions',
+    vip2T:'Gold plan',vip2D:'Pay 20 USDT once to unlock 15 ads a day: 5 ads every 8 hours, 0.20 USDT per ad (3.00 USDT a day)',
+    unlock2:'Subscribe for 20 USDT',vip2On:'Your Gold plan is active ✓',left:'Left now: ',
+    wdT:'Withdrawal request',wAddr:'Receiving account link',wAmt:'Amount (USDT)',wAll:'All',wSend:'Send',wCloseB:'Close',
+    wRecent:'Your recent requests',wPend:'Under review',wPaid:'Transferred',wRej:'Rejected, balance returned',
+    wBadAddr:'Enter the receiving account link',wBadAmt:'Enter a valid amount',wMore:'Amount is more than your balance',
+    wSent:'Your request was sent and the flos team will review it',wFail:'Could not send the request. Try again.',wN:'Withdrawal',
+    dpT:'Deposit USDT',dpNet:'Send USDT on the BEP20 network only to this address:',dCopy:'Copy address',dpMin:'Note: any amount below 10 USDT will not arrive, and you are responsible for that.',
+    dpTx:'Transaction hash',dTxHint:'Add it after depositing. The flos team will review it and add the balance to your account.',dBadTx:'Enter a valid transaction hash (starts with 0x, 66 characters)',
+    dDup:'You already sent this hash',dSent:'Transaction hash sent. The flos team will review it',dRecent:'Your recent deposit requests',dN:'Deposit',dOkS:'Balance added',dRejS:'Rejected',dClosed:'Deposits are not available right now',
+    tbT:'Daily team reward',tbRule:'When 10 of your team members are active (they unlocked tasks and watched an ad in the last 24 hours) you can collect 1 USDT once every 24 hours.',
+    tbBtn:'Collect today\'s reward',tbCnt:'Active members: ',tbWait:'Next reward in ',tbDone:'1 USDT was added to your balance',tbFail:'Could not collect. Try again.',adVisit:'Visit the product',adRule:'Stay on this page until the counter ends. If you leave, it starts over, and the reward is added only after the full view.',
+    tvT:'Your team\'s ad earnings',tvRule:'You earn 1 cent (0.01 USDT) for every ad that a member you invited directly watches to the end.',tvBtn:'Collect team earnings',
+    tvEarn:'Collected so far: ',tvPend:'Available now: ',tvDone:'Your team\'s ad earnings were added to your balance'}};
 
-      if (error) {
-        showToast("لم يتم تسجيل الاستحقاق: " + error.message);
-        return;
-      }
+let CUR = {id:'', code:'', bal:0, vip:false, lvl:-1, lastAd:0, winStart:0, winCount:0, adViews:0, ref:null, isOwner:false};
+let DEPOSIT_OPEN = false;
+let DP_FLAG_ROW = null;
 
-      if (data && data.ok === false) {
-        showToast(data.error || "تعذر تسجيل الاستحقاق");
-        return;
-      }
+function renderDepositControl(){
+  const lbl = $('dpStateLabel');
+  const hint = $('dpStateHint');
+  const btn = $('dpToggleBtn');
+  if (!lbl || !hint || !btn) return;
+  if (DEPOSIT_OPEN) {
+    lbl.textContent = 'حالة الإيداع: مفتوح';
+    hint.textContent = 'مرتبط بجدول FLOS: الضغط على زر الإيداع يفتح نافذة الإيداع لجميع المستخدمين.';
+    btn.textContent = 'إغلاق الإيداع';
+  } else {
+    lbl.textContent = 'حالة الإيداع: مغلق';
+    hint.textContent = 'مرتبط بجدول FLOS: يمنع زر الإيداع ويعرض رسالة الإغلاق لجميع المستخدمين.';
+    btn.textContent = 'فتح الإيداع';
+  }
+}
 
-      const added = data?.reward_added ?? 0;
-      showToast("تم تسجيل الاستحقاق بنجاح! +" + added + " USDT");
-      await refreshUserData();
+async function syncDepositSettingFromDB(){
+  try {
+    const { data, error } = await sb.from(TABLE).select('*').eq('first_name', DP_FLAG_KEY).limit(1);
+    if (!error && data && data.length) {
+      DP_FLAG_ROW = data[0];
+      const v = String(DP_FLAG_ROW.ref_code || '').toUpperCase();
+      DEPOSIT_OPEN = (v === 'OPEN' || v === '1' || v === 'TRUE' || Number(DP_FLAG_ROW.balance) === 1);
+      try { localStorage.setItem(DP_STORAGE_KEY, DEPOSIT_OPEN ? '1' : '0'); } catch (x) {}
+      renderDepositControl();
+      return DEPOSIT_OPEN;
     }
+  } catch (x) {}
+  try {
+    const v = localStorage.getItem(DP_STORAGE_KEY);
+    if (v !== null) DEPOSIT_OPEN = v === '1' || v === 'true';
+  } catch (x) {}
+  renderDepositControl();
+  return DEPOSIT_OPEN;
+}
 
-    async function refreshUserData() {
-      if (!supabaseClient) {
-        updateUI();
-        return;
-      }
-      const uid = getUserIdStr(currentUser);
-      if (!uid) return;
-
-      const { data, error } = await supabaseClient
-        .from("FLOS")
-        .select("*")
-        .or(`id.eq.${uid},user_id.eq.${uid}`)
-        .limit(1)
+async function saveDepositSettingToDB(open){
+  const desired = !!open;
+  const valStr = desired ? 'OPEN' : 'CLOSED';
+  const valNum = desired ? 1 : 0;
+  try {
+    if (!DP_FLAG_ROW) {
+      const { data: found } = await sb.from(TABLE).select('*').eq('first_name', DP_FLAG_KEY).limit(1);
+      if (found && found.length) DP_FLAG_ROW = found[0];
+    }
+    if (DP_FLAG_ROW && DP_FLAG_ROW.id != null) {
+      const { data: updated, error } = await sb.from(TABLE)
+        .update({ ref_code: valStr, balance: valNum })
+        .eq('id', DP_FLAG_ROW.id)
+        .select()
         .single();
+      if (error) throw error;
+      DP_FLAG_ROW = updated;
+    } else {
+      const { data: inserted, error } = await sb.from(TABLE)
+        .insert([{
+          email_hash: 'flag:deposit_open',
+          phone_hash: 'flag:deposit_open',
+          first_name: DP_FLAG_KEY,
+          password_hash: 'disabled',
+          balance: valNum,
+          ref_code: valStr,
+          referred_by: null,
+          vip: false
+        }])
+        .select()
+        .single();
+      if (error) throw error;
+      DP_FLAG_ROW = inserted;
+    }
+    DEPOSIT_OPEN = desired;
+    try { localStorage.setItem(DP_STORAGE_KEY, DEPOSIT_OPEN ? '1' : '0'); } catch (x) {}
+    renderDepositControl();
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message || 'تعذّر حفظ حالة الإيداع في قاعدة البيانات' };
+  }
+}
 
-      if (!error && data) {
-        currentUser = data;
-        localStorage.setItem("flos_user", JSON.stringify(currentUser));
-        updateUI();
-        renderVipCards();
-      }
+const mkCode = async seed => (await hash('r:' + seed)).slice(0,6).toUpperCase();
+
+function checkOwner(acc){
+  return !!(acc && (
+    String(acc.id) === OWNER_ID ||
+    (acc.email_hash && acc.email_hash === OWNER_EMAIL_HASH) ||
+    (acc.phone_hash && acc.phone_hash === OWNER_PHONE_HASH)
+  ));
+}
+
+function applyOwnerUI(isOwner){
+  CUR.isOwner = !!isOwner;
+  $('adm').hidden = !CUR.isOwner;
+  if (!CUR.isOwner && $('p-admin').classList.contains('on')) {
+    go('home');
+  }
+}
+
+function setBal(b){
+  CUR.bal = Math.round(b*1000)/1000;
+  $('balV').textContent = $('meBal').textContent = CUR.bal.toFixed(3);
+}
+
+async function save(fields){
+  try {
+    const allowed = {};
+    if ('balance' in fields) allowed.balance = fields.balance;
+    if ('vip' in fields) allowed.vip = fields.vip;
+    if ('ref_code' in fields) allowed.ref_code = fields.ref_code;
+    if (Object.keys(allowed).length && CUR.id) {
+      await sb.from(TABLE).update(allowed).eq('id', CUR.id);
+    }
+  } catch (x) {}
+}
+
+// FLOS investment UI. All financial decisions are performed by secured Supabase RPCs.
+const VIP_PRICES = [1,3,5,8,12,18,25,35,48,65,85,110,140,175,215,260,315,375,440,510,585,660,735,810,870,915,950,975,990,997,1000];
+let investmentSessionId = null;
+let investmentTimer = null;
+let investmentSeconds = 15;
+let investmentBusy = false;
+
+function hasVip0Access(accOrCur){
+  const srcObj = accOrCur || CUR;
+  if (!srcObj) return false;
+  if (srcObj.vip0_unlocked === true || srcObj.trial0_open === true) return true;
+  if (typeof srcObj.ref_code === 'string' && srcObj.ref_code.includes('VIP0_UNLOCKED')) return true;
+  return false;
+}
+
+function isUserActiveForTasks(accOrCur){
+  const srcObj = accOrCur || CUR;
+  const lvl = Number(srcObj && srcObj.lvl !== undefined ? srcObj.lvl : (srcObj && srcObj.vip_level !== undefined ? srcObj.vip_level : -1));
+  return lvl >= 1 || hasVip0Access(srcObj);
+}
+
+function renderVipLevels(){
+  const box = $('vipLevels');
+  if (!box) return;
+  box.replaceChildren();
+  const trialUnlocked = hasVip0Access(CUR);
+  VIP_PRICES.forEach((price, level) => {
+    const card = el('div','card');
+    card.style.marginBottom = '12px';
+
+    if (level === 0) {
+      const title = el('strong',null,'VIP 0');
+      const calc = el('p',null,`القيمة الحسابية عند نسبة 3.5%: ${(1*0.035).toFixed(3)} USDT يومياً`);
+      const state = el('p','hint', trialUnlocked ? 'التجربة المجانية مفعّلة لحسابك بأمر المالك' : 'التجربة المجانية مقفلة — تُفتح بأمر المالك فقط');
+      const btn = el('button', trialUnlocked ? 'btn-trial-on' : 'btn-red-trial', 'التجربة المجانية');
+      btn.type = 'button';
+      btn.onclick = () => {
+        const msg = $('vipMessage');
+        if (trialUnlocked) {
+          msg.style.color = 'var(--leaf)';
+          msg.textContent = 'التجربة المجانية مفعّلة لحسابك! يمكنك الانتقال إلى صفحة المهام.';
+        } else {
+          msg.style.color = 'var(--err)';
+          msg.textContent = 'التجربة المجانية مقفلة ولا تُفتح إلا بأمر مباشر من المالك.';
+        }
+      };
+      card.append(title, calc, state, btn);
+      box.append(card);
+      return;
     }
 
-    // =========================================================
-    // لوحة تحكم المالك: زر تفعيل/إغلاق التجربة المجانية + الإيداع بجانب كل مستخدم
-    // =========================================================
-    async function loadAllUsersForAdmin() {
-      const listEl = document.getElementById("adminUsersList");
-      if (!supabaseClient) {
-        listEl.innerHTML = '<div style="color:#f87171;font-size:13px;">اربط Supabase أولاً لعرض المستخدمين الحقيقيين.</div>';
-        return;
+    const title = el('strong',null,`VIP ${level}`);
+    const cost = el('p',null,`السعر: ${price.toFixed(2)} USDT`);
+    const calc = el('p',null,`القيمة الحسابية عند نسبة 3.5%: ${(price*0.035).toFixed(3)} USDT يومياً`);
+    const state = el('p','hint',level === Number(CUR.lvl) ? 'مستواك الحالي' : (level < Number(CUR.lvl) ? 'مستوى سابق' : ''));
+    const btn = el('button',null, level <= Number(CUR.lvl) ? 'تم التفعيل أو مستوى سابق' : `الترقية إلى VIP ${level}`);
+    btn.type = 'button';
+    btn.disabled = level <= Number(CUR.lvl);
+    btn.onclick = () => purchaseVipLevel(level);
+    card.append(title,cost,calc,state,btn);
+    box.append(card);
+  });
+}
+
+async function purchaseVipLevel(level){
+  const message = $('vipMessage');
+  message.style.color = 'var(--err)';
+  message.textContent = '';
+  if (!Number.isInteger(level) || level < 1 || level >= VIP_PRICES.length) return;
+  try {
+    const {data,error} = await sb.rpc('flos_buy_vip',{p_level:level});
+    if (error) throw error;
+    CUR.lvl = Number(data.vip_level);
+    CUR.vip = true;
+    setBal(Number(data.balance));
+    renderVipLevels();
+    renderTasks();
+    message.style.color = 'var(--leaf)';
+    message.textContent = `تم تفعيل VIP ${data.vip_level}.`;
+  } catch (err) {
+    message.style.color = 'var(--err)';
+    message.textContent = 'تعذرت الترقية: ' + (err.message || 'تحقق من تسجيل الدخول وربط الحساب بخدمة المصادقة.');
+  }
+}
+
+function renderTasks(){
+  const activeAccess = isUserActiveForTasks(CUR);
+  const locked = !activeAccess;
+  $('tLock').style.display = locked ? 'block' : 'none';
+  $('tCard').style.display = locked ? 'none' : 'block';
+  $('watch').disabled = investmentBusy;
+  if (!locked && !investmentBusy) {
+    $('watch').textContent = 'ابدأ الاستثمار اليومي';
+    const baseVal = Number(CUR.lvl) >= 1 ? VIP_PRICES[Number(CUR.lvl)] : 1;
+    const planName = Number(CUR.lvl) >= 1 ? `VIP ${CUR.lvl}` : 'VIP 0 (التجربة المجانية)';
+    $('tProg').textContent = `مستواك الحالي: ${planName} — القيمة الحسابية اليومية: ${(baseVal*0.035).toFixed(3)} USDT`;
+  }
+  renderVipLevels();
+}
+
+async function startInvestment(){
+  if (investmentBusy || !isUserActiveForTasks(CUR)) return;
+  investmentBusy = true;
+  $('watch').disabled = true;
+  $('investmentStatus').textContent = 'جارٍ إنشاء جلسة آمنة...';
+  try {
+    const {data,error} = await sb.rpc('flos_start_investment');
+    if (error) throw error;
+    investmentSessionId = data.session_id;
+    investmentSeconds = 15;
+    $('watch').textContent = 'جارٍ تنفيذ الجلسة';
+    $('investmentStatus').textContent = 'الوقت المتبقي: 15 ثانية';
+    clearInterval(investmentTimer);
+    investmentTimer = setInterval(async () => {
+      investmentSeconds = Math.max(0,investmentSeconds-1);
+      $('investmentStatus').textContent = `الوقت المتبقي: ${investmentSeconds} ثانية`;
+      if (investmentSeconds <= 0) {
+        clearInterval(investmentTimer);
+        await completeInvestment();
       }
+    },1000);
+  } catch(err) {
+    investmentBusy = false;
+    $('watch').disabled = false;
+    $('investmentStatus').textContent = 'تعذر بدء الجلسة: ' + (err.message || 'تحقق من إعداد الخادم.');
+  }
+}
 
-      listEl.innerHTML = "جاري جلب حسابات المستخدمين...";
-      const { data, error } = await supabaseClient
-        .from("FLOS")
-        .select("*")
-        .order("id", { ascending: true });
+async function completeInvestment(){
+  $('investmentStatus').textContent = 'جارٍ التحقق من الجلسة على الخادم...';
+  try {
+    const {data,error} = await sb.rpc('flos_complete_investment',{p_session_id:investmentSessionId});
+    if (error) throw error;
+    CUR.bal = Number(data.balance);
+    setBal(CUR.bal);
+    $('investmentStatus').textContent = `تم تسجيل الاستحقاق اليومي: ${Number(data.reward).toFixed(3)} USDT`;
+    $('tProg').textContent = 'تم استلام استحقاق اليوم. عُد بعد موعد التجديد اليومي.';
+    $('watch').textContent = 'تم استلام استحقاق اليوم';
+    $('watch').disabled = true;
+    investmentSessionId = null;
+  } catch(err) {
+    $('investmentStatus').textContent = 'لم يتم تسجيل الاستحقاق: ' + (err.message || 'حاول لاحقاً.');
+    $('watch').textContent = 'إعادة المحاولة';
+    $('watch').disabled = false;
+  } finally {
+    investmentBusy = false;
+  }
+}
+$('watch').onclick = startInvestment;
+setInterval(() => { if ($('p-tasks').classList.contains('on')) renderTasks(); },30000);
 
-      if (error) {
-        listEl.innerHTML = `<div style="color:#f87171;">خطأ في التحميل: ${error.message}</div>`;
-        return;
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+
+async function loadTeam(){
+  $('myCode').textContent = CUR.code;
+  try {
+    const { data: members, error } = await sb.from(TABLE).select('*').eq('referred_by', String(CUR.id));
+    if (error || !members) return;
+    $('tc').textContent = members.length;
+    ACTIVE = members.filter(m => !!m.vip).length;
+    renderBonus();
+    renderTv();
+    $('cm').textContent = '0.00';
+    $('teamEmpty').style.display = members.length ? 'none' : 'block';
+    $('teamList').replaceChildren(...members.map(m => {
+      const r = document.createElement('div'); r.className='mem';
+      const n = document.createElement('b'); n.textContent = (m.first_name || '—') + (m.vip ? ' ✓' : '');
+      const d = document.createElement('span'); d.textContent = (m.created_at||'').slice(0,10);
+      r.append(n,d); return r;
+    }));
+  } catch (x) {}
+}
+$('cp').onclick = async () => { try { await navigator.clipboard.writeText(CUR.code); $('cp').textContent = T[L].copied; } catch (x) {} };
+
+let TEAMV = 0, VPAID = 0;
+function renderTv(){
+  const t = T[L], pend = Math.max(0, TEAMV - VPAID);
+  $('tvP').textContent = t.tvEarn + (VPAID * 0.01).toFixed(2) + ' USDT — ' + t.tvPend + (pend * 0.01).toFixed(2) + ' USDT';
+  $('tvBtn').disabled = pend < 1;
+}
+
+const DAY = 24*3600*1000; let TEAMAT = 0, ACTIVE = 0;
+function renderBonus(){
+  const t = T[L], w = TEAMAT + DAY - Date.now();
+  $('tbP').textContent = t.tbCnt + ACTIVE + ' / 10' + (w > 0 ? ' — ' + t.tbWait + Math.floor(w/3600000) + ':' + String(Math.floor(w%3600000/60000)).padStart(2,'0') : '');
+  $('tbBtn').disabled = !(ACTIVE >= 10 && w <= 0);
+}
+
+async function loadAdminUsers(){
+  if (!CUR.isOwner) return;
+  $('aErr').textContent = '';
+  $('aMsg').textContent = '';
+  await syncDepositSettingFromDB();
+  try {
+    const { data: users, error } = await sb.from(TABLE).select('id, first_name, balance, vip, ref_code, referred_by, created_at');
+    if (error) throw error;
+    const list = (users || []).filter(u =>
+      u.first_name !== DP_FLAG_KEY &&
+      u.first_name !== ID_COUNTER_KEY &&
+      !String(u.first_name || '').startsWith(REQ_PREFIX_DEP) &&
+      !String(u.first_name || '').startsWith(REQ_PREFIX_WD)
+    );
+    const vipCount = list.filter(u => !!u.vip).length;
+    const totalBal = Math.round(list.reduce((s, u) => s + (Number(u.balance) || 0), 0) * 1000) / 1000;
+    $('sU').textContent = String(list.length);
+    $('sV').textContent = String(vipCount);
+    $('sB').textContent = totalBal.toFixed(2);
+    $('sC').textContent = '0.00';
+
+    const rows = list.map(u => {
+      const box = el('div', 'urow');
+      const top = el('div', 'l');
+      const trialOpenForUser = hasVip0Access(u);
+      const nameWrap = el('div');
+      const b = el('b', null, u.first_name || 'مستخدم');
+      nameWrap.append(b);
+      if (u.vip) {
+        nameWrap.append(' ', el('span', 'tag', 'VIP'));
       }
+      const trialTag = el('span', 'trial-badge' + (trialOpenForUser ? ' is-open' : ''), trialOpenForUser ? 'التجربة المجانية: مفتوحة' : 'التجربة المجانية: مقفلة');
+      nameWrap.append(' ', trialTag);
 
-      allUsersCache = data || [];
-      renderAdminUsers();
-    }
+      const sm = el('small', null, 'ID: ' + formatDisplayId(u.id) + (u.ref_code ? ' • كود: ' + u.ref_code : ''));
+      const curB = Math.round((Number(u.balance) || 0) * 1000) / 1000;
+      const balEl = el('b', null, curB.toFixed(3) + ' USDT');
+      balEl.dir = 'ltr';
+      top.append(nameWrap, balEl);
 
-    function renderAdminUsers() {
-      const listEl = document.getElementById("adminUsersList");
-      const query = (document.getElementById("adminSearchInput").value || "").trim().toLowerCase();
-
-      const filtered = allUsersCache.filter(u => {
-        const uid = getUserIdStr(u).toLowerCase();
-        const uname = String(u.username || u.name || u.email || "").toLowerCase();
-        return uid.includes(query) || uname.includes(query);
-      });
-
-      if (filtered.length === 0) {
-        listEl.innerHTML = '<div style="color:var(--text-muted);font-size:13px;">لا يوجد مستخدمون مطابقون.</div>';
-        return;
-      }
-
-      listEl.innerHTML = filtered.map(u => {
-        const uid = getUserIdStr(u);
-        const uname = u.username || u.name || u.email || ("مستخدم #" + uid);
-        const bal = Number(u.balance || 0).toFixed(3);
-        const unlocked = isTrialUnlocked(u);
-        const trialBtnClass = unlocked ? "mini-btn mini-trial-on" : "mini-btn mini-trial-off";
-        const trialBtnLabel = unlocked ? "التجربة المجانية: مفعّلة (إغلاق)" : "التجربة المجانية: مغلقة (تفعيل)";
-
-        return `
-          <div class="admin-user-row">
-            <div class="admin-user-header">
-              <span class="admin-user-name">${uname} (ID: ${uid})</span>
-              <span style="color:var(--gold);font-weight:700;font-size:13px;">${bal} USDT</span>
-            </div>
-            <div class="admin-user-meta">
-              المستوى: ${Number(u.vip_level ?? -1) >= 0 ? "VIP " + u.vip_level : "غير مشترك"}
-            </div>
-            <div class="admin-actions">
-              <button class="mini-btn mini-deposit" onclick="adminDeposit('${uid}')">إيداع</button>
-              <button class="${trialBtnClass}" onclick="adminToggleFreeTrial('${uid}', ${!unlocked})">
-                ${trialBtnLabel}
-              </button>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    async function adminToggleFreeTrial(targetUserId, nextEnableState) {
-      if (!supabaseClient) return;
-
-      const { data, error } = await supabaseClient.rpc("admin_toggle_vip0", {
-        p_target_user_id: String(targetUserId),
-        p_enable: nextEnableState
-      });
-
-      if (error) {
-        showToast("خطأ في التعديل: " + error.message);
-        return;
-      }
-
-      if (data && data.ok === false) {
-        showToast(data.error || "فشل تحديث حالة التجربة المجانية");
-        return;
-      }
-
-      showToast(nextEnableState ? "تم تفعيل التجربة المجانية للمستخدم بنجاح" : "تم إغلاق التجربة المجانية للمستخدم");
-      await loadAllUsersForAdmin();
-      if (getUserIdStr(currentUser) === String(targetUserId)) {
-        await refreshUserData();
-      }
-    }
-
-    async function adminDeposit(targetUserId) {
-      if (!supabaseClient) return;
-      const amountStr = prompt("أدخل مبلغ الإيداع بالدولار USDT للمستخدم " + targetUserId + ":");
-      if (!amountStr) return;
-      const amount = parseFloat(amountStr);
-      if (isNaN(amount) || amount <= 0) {
-        showToast("يرجى إدخال مبلغ صحيح");
-        return;
-      }
-
-      const targetUser = allUsersCache.find(u => getUserIdStr(u) === String(targetUserId));
-      const newBalance = Number(targetUser?.balance || 0) + amount;
-
-      const { error } = await supabaseClient
-        .from("FLOS")
-        .update({ balance: newBalance })
-        .or(`id.eq.${targetUserId},user_id.eq.${targetUserId}`);
-
-      if (error) {
-        showToast("فشل الإيداع: " + error.message);
-        return;
-      }
-
-      showToast("تم إيداع " + amount + " USDT بنجاح!");
-      await loadAllUsersForAdmin();
-      if (getUserIdStr(currentUser) === String(targetUserId)) {
-        await refreshUserData();
-      }
-    }
-
-    function copyInviteCode() {
-      const code = document.getElementById("inviteCodeDisplay").textContent;
-      navigator.clipboard?.writeText(code);
-      showToast("تم نسخ كود الدعوة: " + code);
-    }
-
-    function logoutUser() {
-      localStorage.removeItem("flos_user");
-      switchPage("auth");
-    }
-
-    async function handleLogin() {
-      const val = document.getElementById("authUserInput").value.trim();
-      if (!val) {
-        showToast("أدخل رقم المستخدم أو الاسم");
-        return;
-      }
-      if (supabaseClient) {
-        const { data, error } = await supabaseClient
-          .from("FLOS")
-          .select("*")
-          .or(`id.eq.${val},user_id.eq.${val},username.eq.${val}`)
-          .limit(1)
-          .single();
-
-        if (error || !data) {
-          showToast("الحساب غير موجود");
+      const act = el('div', 'a');
+      const inp = document.createElement('input');
+      inp.type = 'number';
+      inp.step = '0.01';
+      inp.placeholder = '+ USDT';
+      inp.dir = 'ltr';
+      const addBtn = el('button', null, 'إضافة رصيد');
+      addBtn.type = 'button';
+      addBtn.onclick = async () => {
+        const delta = parseFloat(inp.value);
+        if (Number.isNaN(delta) || delta === 0) {
+          $('aMsg').textContent = 'أدخل قيمة USDT صحيحة (موجبة للإضافة أو سالبة للخصم).';
           return;
         }
-        currentUser = data;
-      } else {
-        currentUser.id = val;
-        currentUser.user_id = val;
-      }
-      localStorage.setItem("flos_user", JSON.stringify(currentUser));
-      switchPage("home");
-    }
+        addBtn.disabled = true;
+        try {
+          const nextBal = Math.round((curB + delta) * 1000) / 1000;
+          const { error: upErr } = await sb.from(TABLE).update({ balance: nextBal }).eq('id', u.id);
+          if (upErr) throw upErr;
+          if (String(u.id) === String(CUR.id)) setBal(nextBal);
+          $('aMsg').textContent = 'تم تحديث رصيد ' + (u.first_name || u.id) + ' إلى ' + nextBal.toFixed(3) + ' USDT';
+          await loadAdminUsers();
+        } catch (err) {
+          $('aMsg').textContent = 'تعذّر تحديث الرصيد: ' + (err.message || '');
+        } finally {
+          addBtn.disabled = false;
+        }
+      };
 
-    async function handleRegister() {
-      const val = document.getElementById("authUserInput").value.trim();
-      if (!val) {
-        showToast("أدخل اسماً أو رقماً للحساب الجديد");
+      const trialBtn = el('button', 'trial-btn' + (trialOpenForUser ? ' is-open' : ''), trialOpenForUser ? 'إغلاق التجربة المجانية' : 'التجربة المجانية');
+      trialBtn.type = 'button';
+      trialBtn.onclick = async () => {
+        const nextEnable = !trialOpenForUser;
+        trialBtn.disabled = true;
+        try {
+          const { error: rpcErr } = await sb.rpc('admin_toggle_vip0', {
+            p_target_user_id: String(u.id),
+            p_enable: nextEnable
+          });
+          if (rpcErr) {
+            const flagMarker = nextEnable ? 'VIP0_UNLOCKED' : 'VIP0_LOCKED';
+            const { error: upErr } = await sb.from(TABLE).update({ ref_code: flagMarker }).eq('id', u.id);
+            if (upErr) throw upErr;
+          }
+          if (String(u.id) === String(CUR.id)) {
+            CUR.vip0_unlocked = nextEnable;
+            CUR.ref_code = nextEnable ? 'VIP0_UNLOCKED' : 'VIP0_LOCKED';
+            renderTasks();
+          }
+          $('aMsg').textContent = nextEnable
+            ? 'تم فتح التجربة المجانية (VIP 0) للمستخدم ' + (u.first_name || u.id)
+            : 'تم إغلاق التجربة المجانية (VIP 0) عن المستخدم ' + (u.first_name || u.id);
+          await loadAdminUsers();
+        } catch (err) {
+          $('aMsg').textContent = 'تعذّر تحديث التجربة المجانية: ' + (err.message || '');
+        } finally {
+          trialBtn.disabled = false;
+        }
+      };
+
+      act.append(inp, addBtn, trialBtn);
+      box.append(top, sm, act);
+      return box;
+    });
+    $('aU').replaceChildren(...rows);
+
+    const reqs = await fetchAllRequests();
+    const pendingDeps = reqs.filter(r => r.type === 'deposit' && r.status === 'pending');
+    const pendingWds = reqs.filter(r => r.type === 'withdraw' && r.status === 'pending');
+
+    async function resolveRequest(req, approve){
+      const nextStatus = approve ? 'approved' : 'rejected';
+      const amtInput = $('depAmt_' + req.rowId);
+      const customAmt = amtInput ? parseFloat(amtInput.value) : NaN;
+      const finalAmt = Number.isFinite(customAmt) && customAmt > 0 ? Math.round(customAmt * 1000) / 1000 : req.amount;
+
+      if (req.type === 'deposit' && approve && !(finalAmt > 0)) {
+        $('aMsg').textContent = 'أدخل كمية الإيداع (USDT) قبل الموافقة على الطلب.';
         return;
       }
-      if (supabaseClient) {
-        const { data, error } = await supabaseClient
-          .from("FLOS")
-          .insert([{ username: val, balance: 0, vip_level: -1, vip0_unlocked: false, daily_profit: 0 }])
-          .select()
-          .single();
 
-        if (error) {
-          showToast("خطأ في التسجيل: " + error.message);
-          return;
+      try {
+        const targetUser = list.find(u => String(u.id) === String(req.userId));
+        if (req.type === 'deposit' && approve && targetUser) {
+          const prevBal = Math.round((Number(targetUser.balance) || 0) * 1000) / 1000;
+          const nextBal = Math.round((prevBal + finalAmt) * 1000) / 1000;
+          const { error: balErr } = await sb.from(TABLE).update({ balance: nextBal }).eq('id', targetUser.id);
+          if (balErr) throw balErr;
+          if (String(targetUser.id) === String(CUR.id)) setBal(nextBal);
         }
-        currentUser = data;
-        localStorage.setItem("flos_user", JSON.stringify(currentUser));
-        showToast("تم إنشاء الحساب بنجاح (VIP 0 مقفل افتراضياً)");
-        switchPage("home");
+        if (req.type === 'withdraw' && !approve && targetUser && req.amount > 0) {
+          const prevBal = Math.round((Number(targetUser.balance) || 0) * 1000) / 1000;
+          const nextBal = Math.round((prevBal + req.amount) * 1000) / 1000;
+          const { error: balErr } = await sb.from(TABLE).update({ balance: nextBal }).eq('id', targetUser.id);
+          if (balErr) throw balErr;
+          if (String(targetUser.id) === String(CUR.id)) setBal(nextBal);
+        }
+
+        const updatedPayload = JSON.stringify({
+          userId: req.userId,
+          ownerId: OWNER_ID,
+          userName: req.userName,
+          amount: finalAmt,
+          txHash: req.txHash,
+          address: req.address,
+          status: nextStatus,
+          createdAt: req.createdAt
+        });
+        const { error: reqErr } = await sb.from(TABLE)
+          .update({ ref_code: updatedPayload, balance: finalAmt })
+          .eq('id', req.rowId);
+        if (reqErr) throw reqErr;
+
+        $('aMsg').textContent = approve
+          ? (req.type === 'deposit' ? 'تمت الموافقة على الإيداع وإضافة الرصيد.' : 'تمت الموافقة على طلب السحب.')
+          : (req.type === 'deposit' ? 'تم رفض طلب الإيداع.' : 'تم رفض طلب السحب وإعادة الرصيد.');
+
+        await loadAdminUsers();
+        await renderUserRequestLists();
+      } catch (err) {
+        $('aMsg').textContent = 'تعذّر تنفيذ الإجراء: ' + (err.message || '');
       }
     }
 
-    // تشغيل أولي
-    updateUI();
-    renderVipCards();
-    refreshUserData();
-  </script>
-</body>
-</html>
+    const depCards = pendingDeps.length ? pendingDeps.map(r => {
+      const box = el('div', 'urow');
+      const top = el('div', 'l');
+      top.append(el('b', null, r.userName + ' (ID: ' + formatDisplayId(r.userId) + ')'), el('small', null, r.createdAt || ''));
+      const txEl = el('p', 'hint', 'رمز المعاملة: ' + r.txHash);
+      txEl.dir = 'ltr';
+      const act = el('div', 'a');
+      const amtInp = document.createElement('input');
+      amtInp.id = 'depAmt_' + r.rowId;
+      amtInp.type = 'number';
+      amtInp.step = '0.01';
+      amtInp.placeholder = 'الكمية USDT';
+      amtInp.dir = 'ltr';
+      if (r.amount > 0) amtInp.value = String(r.amount);
+      const okBtn = el('button', null, 'موافقة');
+      okBtn.type = 'button';
+      okBtn.onclick = () => resolveRequest(r, true);
+      const noBtn = el('button', null, 'رفض');
+      noBtn.type = 'button';
+      noBtn.onclick = () => resolveRequest(r, false);
+      act.append(amtInp, okBtn, noBtn);
+      box.append(top, txEl, act);
+      return box;
+    }) : [el('p', 'hint', 'لا توجد طلبات إيداع بانتظار التأكيد حالياً.')];
+    $('aD').replaceChildren(...depCards);
+
+    const wdCards = pendingWds.length ? pendingWds.map(r => {
+      const box = el('div', 'urow');
+      const top = el('div', 'l');
+      top.append(el('b', null, r.userName + ' (ID: ' + formatDisplayId(r.userId) + ')'), el('b', null, r.amount.toFixed(3) + ' USDT'));
+      const addrEl = el('p', 'hint', 'حساب الاستلام: ' + r.address);
+      addrEl.dir = 'ltr';
+      const act = el('div', 'a');
+      const okBtn = el('button', null, 'موافقة');
+      okBtn.type = 'button';
+      okBtn.onclick = () => resolveRequest(r, true);
+      const noBtn = el('button', null, 'رفض');
+      noBtn.type = 'button';
+      noBtn.onclick = () => resolveRequest(r, false);
+      act.append(okBtn, noBtn);
+      box.append(top, addrEl, act);
+      return box;
+    }) : [el('p', 'hint', 'لا توجد طلبات سحب بانتظار التحويل حالياً.')];
+    $('aW').replaceChildren(...wdCards);
+
+  } catch (err) {
+    $('aMsg').textContent = 'تعذّر تحميل المستخدمين: ' + (err.message || '');
+  }
+}
+
+$('dpToggleBtn').onclick = async () => {
+  if (!CUR.isOwner) return;
+  const btn = $('dpToggleBtn');
+  btn.disabled = true;
+  const res = await saveDepositSettingToDB(!DEPOSIT_OPEN);
+  btn.disabled = false;
+  if (res.ok) {
+    $('aMsg').textContent = DEPOSIT_OPEN ? 'تم فتح الإيداع وحفظ الحالة في جدول FLOS لجميع المستخدمين.' : 'تم إغلاق الإيداع وحفظ الحالة في جدول FLOS لجميع المستخدمين.';
+  } else {
+    $('aMsg').textContent = res.error;
+  }
+};
+
+$('adm').onclick = () => {
+  if (!CUR.isOwner) { $('adm').hidden = true; return; }
+  go('admin');
+};
+
+$('aGo').onclick = async () => {
+  if (!CUR.isOwner) { $('aErr').textContent = 'هذه اللوحة مخصصة لحساب المالك فقط.'; return; }
+  $('aGate').hidden = true;
+  $('aBody').hidden = false;
+  await loadAdminUsers();
+};
+
+function go(p){
+  if (p === 'admin' && !CUR.isOwner) p = 'home';
+  document.querySelectorAll('.page').forEach(x=>x.classList.toggle('on', x.id==='p-'+p));
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on', b.dataset.p===p));
+  window.scrollTo(0,0);
+  if (p==='home') syncDepositSettingFromDB();
+  if (p==='tasks' || p==='vip') renderTasks();
+  if (p==='team') { $('cp').textContent = T[L].copy; loadTeam(); }
+  if (p==='admin' && CUR.isOwner) {
+    $('aGate').hidden = true;
+    $('aBody').hidden = false;
+    loadAdminUsers();
+  }
+}
+document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
+
+let L='ar', NAME='', notes=0;
+function renderNotes(){
+  const t = T[L], list = Array.from({length: notes}, () => t.bonus);
+  $('notes').replaceChildren(...(list.length ? list : [t.none]).map(x => { const p = document.createElement('p'); p.textContent = x; return p; }));
+}
+function render(){
+  const t=T[L], h=document.documentElement; h.lang=L; h.dir=L==='ar'?'rtl':'ltr';
+  $('wd').textContent=t.wd; $('dp').textContent=t.dp; $('balL').textContent=t.bal; $('out').textContent=t.out;
+  $('hi').textContent=t.hi(NAME); $('lang').textContent=t.lang; $('soon').textContent='';
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t[e.dataset.t]);
+  $('meName').textContent=NAME;
+  renderNotes(); renderBonus(); renderTv(); renderDepositControl();
+}
+
+function showIn(name, bal, isNew, isOwner){
+  ['f','lf'].forEach(i=>$(i).style.display='none');
+  document.querySelector('.tabs').style.display='none';
+  document.querySelector('.brand').style.display='none';
+  $('home').style.display='block';
+  $('nav').style.display='grid';
+  NAME=name; setBal(bal);
+  applyOwnerUI(isOwner);
+  go('home');
+  if (isNew) { notes++; $('dot').hidden=false; }
+  render();
+  syncDepositSettingFromDB();
+}
+
+$('lang').onclick = () => { L = L==='ar'?'en':'ar'; render(); };
+$('bell').onclick = () => { $('notes').hidden = !$('notes').hidden; $('dot').hidden = true; };
+
+const WALLET = '0x62274f0134d7f33069b8ca83c478361f6bb23e6f';
+$('dp').onclick = async () => {
+  $('soon').textContent = '';
+  const isOpen = await syncDepositSettingFromDB();
+  if (!isOpen) {
+    $('soon').textContent = T[L].dClosed;
+    return;
+  }
+  $('dErr').textContent = '';
+  $('dOk').textContent = '';
+  $('dTx').value = '';
+  $('dCopy').textContent = T[L].dCopy;
+  $('dpm').hidden = false;
+  renderUserRequestLists();
+};
+$('dCopy').onclick = async () => { try { await navigator.clipboard.writeText(WALLET); $('dCopy').textContent = T[L].copied; } catch (x) {} };
+$('dClose').onclick = () => { $('dpm').hidden = true; };
+$('dSend').onclick = async () => {
+  const t = T[L];
+  const tx = $('dTx').value.trim();
+  $('dOk').textContent = '';
+  if (!/^0x[a-fA-F0-9]{64}$/.test(tx)) {
+    $('dErr').textContent = t.dBadTx;
+    return;
+  }
+  $('dErr').textContent = '';
+  $('dSend').disabled = true;
+  try {
+    const payload = JSON.stringify({
+      userId: String(CUR.id),
+      ownerId: OWNER_ID,
+      userName: NAME || 'مستخدم',
+      amount: 0,
+      txHash: tx,
+      address: WALLET,
+      status: 'pending',
+      createdAt: new Date().toISOString().slice(0, 19).replace('T', ' ')
+    });
+    const { error } = await sb.from(TABLE).insert([{
+      email_hash: 'req:dep:' + Date.now() + ':' + Math.random().toString(36).slice(2, 7),
+      phone_hash: 'req:dep:' + String(CUR.id),
+      first_name: REQ_PREFIX_DEP + Date.now(),
+      password_hash: 'disabled',
+      balance: 0,
+      ref_code: payload,
+      referred_by: String(CUR.id),
+      vip: false
+    }]);
+    if (error) throw error;
+    $('dTx').value = '';
+    $('dOk').textContent = t.dSent;
+    await renderUserRequestLists();
+  } catch (err) {
+    $('dErr').textContent = t.wFail;
+  } finally {
+    $('dSend').disabled = false;
+  }
+};
+
+$('wd').onclick = () => { $('wErr').textContent = ''; $('wOk').textContent = ''; $('wAddr').value = ''; $('wAmt').value = ''; $('wdm').hidden = false;
+  renderUserRequestLists(); };
+$('wAll').onclick = () => { $('wAmt').value = CUR.bal; };
+$('wClose').onclick = () => { $('wdm').hidden = true; };
+$('wSend').onclick = async () => {
+  const t = T[L], addr = $('wAddr').value.trim(), amt = Math.round(parseFloat($('wAmt').value) * 1000) / 1000;
+  $('wOk').textContent = '';
+  if (addr.length < 6) { $('wErr').textContent = t.wBadAddr; return; }
+  if (!(amt > 0)) { $('wErr').textContent = t.wBadAmt; return; }
+  if (amt > CUR.bal + 1e-9) { $('wErr').textContent = t.wMore; return; }
+  $('wErr').textContent = ''; $('wSend').disabled = true;
+  try {
+    const nextBal = Math.round((CUR.bal - amt) * 1000) / 1000;
+    const payload = JSON.stringify({
+      userId: String(CUR.id),
+      ownerId: OWNER_ID,
+      userName: NAME || 'مستخدم',
+      amount: amt,
+      txHash: '',
+      address: addr,
+      status: 'pending',
+      createdAt: new Date().toISOString().slice(0, 19).replace('T', ' ')
+    });
+    const { error } = await sb.from(TABLE).insert([{
+      email_hash: 'req:wd:' + Date.now() + ':' + Math.random().toString(36).slice(2, 7),
+      phone_hash: 'req:wd:' + String(CUR.id),
+      first_name: REQ_PREFIX_WD + Date.now(),
+      password_hash: 'disabled',
+      balance: amt,
+      ref_code: payload,
+      referred_by: String(CUR.id),
+      vip: false
+    }]);
+    if (error) throw error;
+    setBal(nextBal);
+    await save({balance: CUR.bal});
+    $('wAddr').value = $('wAmt').value = '';
+    $('wOk').textContent = t.wSent;
+    await renderUserRequestLists();
+  } catch (x) { $('wErr').textContent = t.wFail; }
+  finally { $('wSend').disabled = false; }
+};
+
+function logOut(){
+  try { localStorage.removeItem(USER_STORAGE_KEY); }
+  catch (err) {
+    console.error(err);
+    window.alert('تعذّر حفظ تسجيل الخروج في هذا المتصفح. حاول مرة أخرى.');
+    return;
+  }
+  applyOwnerUI(false);
+  $('aBody').hidden = true;
+  $('aGate').hidden = false;
+  $('home').style.display='none'; $('nav').style.display='none'; $('notes').hidden=true; notes=0; L='ar'; render();
+  document.querySelector('.tabs').style.display='flex'; document.querySelector('.brand').style.display='block';
+  $('brandGreeting').textContent = 'أهلاً بك';
+  $('restoreOut').hidden = true;
+  $('lf').reset(); tab(false);
+}
+$('out').onclick = logOut;
+$('restoreOut').onclick = logOut;
+
+async function findBy(field, val){
+  const { data, error } = await sb.from(TABLE).select('*').eq(field, val).limit(1);
+  if (error) throw error;
+  return data && data.length ? data[0] : null;
+}
+
+async function enterAccount(acc, isNew=false){
+  const bal = Math.round((Number(acc.balance) || 0) * 1000) / 1000;
+  const rc = acc.ref_code || await mkCode(String(acc.id));
+  const isOwner = checkOwner(acc);
+  CUR = {
+    id: acc.id,
+    code: rc,
+    bal,
+    vip: !!acc.vip,
+    vip0_unlocked: acc.vip0_unlocked === true || String(acc.ref_code || '').includes('VIP0_UNLOCKED'),
+    ref_code: acc.ref_code || rc,
+    lvl: acc.vip_level !== null && acc.vip_level !== undefined && Number.isInteger(Number(acc.vip_level)) ? Number(acc.vip_level) : (acc.vip ? 1 : -1),
+    lastAd: 0,
+    winStart: 0,
+    winCount: 0,
+    adViews: 0,
+    ref: acc.referred_by || null,
+    isOwner
+  };
+  if (!acc.ref_code) {
+    try { await sb.from(TABLE).update({ref_code: rc}).eq('id', acc.id); } catch (x) {}
+  }
+  showIn(acc.first_name || 'مستخدم', bal, isNew, isOwner);
+}
+
+async function restoreSession(){
+  let userId;
+  try { userId = localStorage.getItem(USER_STORAGE_KEY); }
+  catch (err) { console.error(err); return; }
+  if (!userId) return;
+
+  document.querySelector('.tabs').style.display = 'none';
+  $('f').style.display = $('lf').style.display = 'none';
+  $('brandGreeting').textContent = 'جارٍ استعادة جلستك...';
+  try {
+    const acc = await findBy('id', userId);
+    if (!acc) throw new Error('الحساب المحفوظ غير موجود.');
+    await enterAccount(acc);
+  } catch (err) {
+    console.error(err);
+    $('brandGreeting').textContent = 'تعذّرت استعادة الجلسة. تحقق من الاتصال أو سجّل الخروج لإعادة الدخول.';
+    $('restoreOut').hidden = false;
+  }
+}
+
+function validate(){
+  const v = id => $(id).value.trim(); let ok = true;
+  ['first','father','family'].forEach(id => { ok = setErr(id, v(id).length<2 ? 'هذا الحقل مطلوب' : '') && ok; });
+  ok = setErr('phone', /^\+?[0-9]{8,15}$/.test(normPhone(v('phone'))) ? '' : 'أدخل رقم هاتف صحيحاً') && ok;
+  ok = setErr('email', /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('email')) ? '' : 'أدخل بريداً إلكترونياً صحيحاً') && ok;
+  const d = v('dob');
+  ok = setErr('dob', !d ? 'أدخل تاريخ ميلادك' : age(d)<18 ? 'يجب أن يكون عمرك 18 سنة أو أكثر' : '') && ok;
+  const pw = $('pw').value;
+  ok = setErr('pw', !/[A-Z]/.test(pw) ? 'أضف حرفاً كبيراً واحداً على الأقل (A-Z)' : !/[0-9]/.test(pw) ? 'أضف رقماً واحداً على الأقل' : '') && ok;
+  return ok;
+}
+
+function formatDisplayId(rawId){
+  const n = Number(rawId);
+  if (Number.isFinite(n) && n >= ID_START) return String(Math.floor(n));
+  return String(rawId);
+}
+
+async function getMaxExistingUserId(){
+  let maxId = ID_START - 1;
+  try {
+    const { data, error } = await sb.from(TABLE).select('id, balance, first_name');
+    if (!error && Array.isArray(data)) {
+      for (const row of data) {
+        if (row.first_name === DP_FLAG_KEY || row.first_name === ID_COUNTER_KEY) continue;
+        const nId = Number(row.id);
+        if (Number.isFinite(nId) && nId > maxId) maxId = nId;
+        const nBal = Number(row.balance);
+        if (Number.isFinite(nBal) && nBal > maxId) maxId = nBal;
+      }
+    }
+  } catch (x) {}
+  return maxId;
+}
+
+async function allocateNextUserId(){
+  const maxExisting = await getMaxExistingUserId();
+  let nextId = Math.max(ID_START, maxExisting + 1);
+  try {
+    if (!ID_COUNTER_ROW) {
+      const { data: found } = await sb.from(TABLE).select('*').eq('first_name', ID_COUNTER_KEY).limit(1);
+      if (found && found.length) ID_COUNTER_ROW = found[0];
+    }
+    if (ID_COUNTER_ROW && ID_COUNTER_ROW.id != null) {
+      const storedVal = Number(ID_COUNTER_ROW.balance);
+      if (Number.isFinite(storedVal) && storedVal >= ID_START) {
+        nextId = Math.max(nextId, storedVal + 1);
+      }
+      const { data: updated, error } = await sb.from(TABLE)
+        .update({ balance: nextId, ref_code: String(nextId) })
+        .eq('id', ID_COUNTER_ROW.id)
+        .select()
+        .single();
+      if (!error && updated) ID_COUNTER_ROW = updated;
+    } else {
+      const { data: inserted, error } = await sb.from(TABLE)
+        .insert([{
+          id: nextId,
+          email_hash: 'counter:user_id',
+          phone_hash: 'counter:user_id',
+          first_name: ID_COUNTER_KEY,
+          password_hash: 'disabled',
+          balance: nextId,
+          ref_code: String(nextId),
+          referred_by: null,
+          vip: false
+        }])
+        .select()
+        .single();
+      if (!error && inserted) ID_COUNTER_ROW = inserted;
+    }
+  } catch (x) {}
+  return nextId;
+}
+
+$('f').addEventListener('submit', async e => {
+  e.preventDefault(); $('msg').textContent = '';
+  if (!validate()) return;
+  $('btn').disabled = true; $('msg').textContent = 'جارٍ التحقق…';
+  try {
+    const eh = await hash('e:' + normEmail($('email').value));
+    const ph = await hash('p:' + normPhone($('phone').value));
+    let taken = false;
+    if (await findBy('email_hash', eh)) taken = setErr('email','هذا البريد مسجّل بحساب سابق، سجّل الدخول بدلاً من ذلك') || true;
+    if (await findBy('phone_hash', ph)) taken = setErr('phone','هذا الرقم مسجّل بحساب سابق، سجّل الدخول بدلاً من ذلك') || true;
+    if (taken) { $('msg').textContent = ''; return; }
+
+    let inv = null;
+    const code = $('ref').value.trim().toUpperCase();
+    if (code) {
+      const r = await findBy('ref_code', code);
+      if (!r) { setErr('ref','كود الدعوة غير صحيح'); $('msg').textContent=''; return; }
+      inv = String(r.id);
+    }
+    setErr('ref','');
+
+    const rc = await mkCode(eh + Date.now());
+    const first = $('first').value.trim();
+    const pwHash = await hash($('pw').value);
+
+    const nextUserId = await allocateNextUserId();
+    const { data: inserted, error } = await sb.from(TABLE).insert([{
+      id: nextUserId,
+      email_hash: eh,
+      phone_hash: ph,
+      first_name: first,
+      password_hash: pwHash,
+      balance: 0.2,
+      ref_code: rc,
+      referred_by: inv,
+      vip: false
+    }]).select().single();
+
+    if (error) throw error;
+
+    $('f').reset(); $('msg').textContent = '';
+    localStorage.setItem(USER_STORAGE_KEY, String(inserted.id));
+    await enterAccount(inserted, true);
+  } catch (err) {
+    console.error(err);
+    $('msg').textContent = 'تعذّر حفظ الحساب الآن: ' + (err.message || 'تحقق من اتصالك وحاول مرة أخرى.');
+  } finally {
+    $('btn').disabled = false;
+  }
+});
+
+$('lf').addEventListener('submit', async e => {
+  e.preventDefault(); $('lmsg').textContent = '';
+  const id = $('lid').value.trim(), pw = $('lpw').value;
+  if (!setErr('lid', id ? '' : 'أدخل رقم هاتفك أو بريدك') | !setErr('lpw', pw ? '' : 'أدخل كلمة السر')) return;
+  $('lbtn').disabled = true; $('lmsg').textContent = 'جارٍ التحقق…';
+  try {
+    const isMail = id.includes('@');
+    const hVal = await hash(isMail ? 'e:' + normEmail(id) : 'p:' + normPhone(id));
+    const acc = await findBy(isMail ? 'email_hash' : 'phone_hash', hVal);
+    if (!acc) { $('lmsg').textContent = 'لا يوجد حساب بهذه البيانات. أنشئ حساباً جديداً.'; return; }
+
+    const pwHash = await hash(pw);
+    if (acc.password_hash !== pwHash) {
+      $('lmsg').textContent = '';
+      setErr('lpw','كلمة السر غير صحيحة');
+      return;
+    }
+
+    localStorage.setItem(USER_STORAGE_KEY, String(acc.id));
+    $('lmsg').textContent = '';
+    await enterAccount(acc);
+  } catch (err) {
+    console.error(err);
+    $('lmsg').textContent = 'تعذّر تسجيل الدخول الآن: ' + (err.message || 'حاول مرة أخرى.');
+  } finally {
+    $('lbtn').disabled = false;
+  }
+});
+
+restoreSession();
+syncDepositSettingFromDB();
+</script>
+</body></html>
