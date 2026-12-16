@@ -666,6 +666,10 @@ async function purchaseVipLevel(level){
     if (data && data.ok === false) {
       throw new Error(data.error || 'تعذرت الترقية.');
     }
+    if (data && Array.isArray(data.owned_vip_levels)) {
+      CUR.ownedLevels = [...new Set(data.owned_vip_levels.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n < VIP_PRICES.length))].sort((a, b) => a - b);
+      if (CUR.id) writeLocalOwnedVip(CUR.id, CUR.ownedLevels);
+    }
     const nextLvl = data && data.vip_level !== undefined ? Number(data.vip_level) : level;
     const nextBal = data && data.balance !== undefined ? Number(data.balance) : Math.round((CUR.bal - price) * 1000) / 1000;
     markLevelOwned(nextLvl);
@@ -679,19 +683,32 @@ async function purchaseVipLevel(level){
     try {
       if (!CUR.id) throw err;
       const { data: rows, error: selErr } = await sb.from(TABLE)
-        .select('id, balance, vip')
+        .select('id, balance, vip, vip_level, owned_vip_levels')
         .eq('id', CUR.id)
         .limit(1);
       if (selErr || !rows || !rows.length) throw err;
-      const dbBal = Math.round((Number(rows[0].balance) || 0) * 1000) / 1000;
+      const dbRow = rows[0];
+      const dbOwned = Array.isArray(dbRow.owned_vip_levels) ? dbRow.owned_vip_levels.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n < VIP_PRICES.length) : [];
+      if (dbOwned.includes(level)) {
+        CUR.ownedLevels = [...new Set([...CUR.ownedLevels, ...dbOwned])].sort((a, b) => a - b);
+        if (CUR.id) writeLocalOwnedVip(CUR.id, CUR.ownedLevels);
+        renderVipLevels();
+        renderTasks();
+        message.style.color = 'var(--leaf)';
+        message.textContent = `مستوى VIP ${level} مفعّل مسبقاً على حسابك.`;
+        return;
+      }
+      const dbBal = Math.round((Number(dbRow.balance) || 0) * 1000) / 1000;
       if (dbBal < price - 1e-9) {
         throw new Error(`رصيدك الحالي (${dbBal.toFixed(3)} USDT) غير كافٍ لشراء VIP ${level} (${price.toFixed(2)} USDT).`);
       }
       const nextBal = Math.round((dbBal - price) * 1000) / 1000;
+      const nextOwned = [...new Set([...dbOwned, level])].sort((a, b) => a - b);
       const { error: upErr } = await sb.from(TABLE)
-        .update({ balance: nextBal, vip: true })
+        .update({ balance: nextBal, vip: true, vip_level: level, owned_vip_levels: nextOwned })
         .eq('id', CUR.id);
       if (upErr) throw upErr;
+      CUR.ownedLevels = nextOwned;
       markLevelOwned(level);
       setBal(nextBal);
       renderVipLevels();
@@ -910,6 +927,7 @@ async function completeLevelInvestment(level){
   } catch(err) {
     activeTaskState.busy = false;
     activeTaskState.statusMsg = 'لم يتم تسجيل الاستحقاق: ' + (err.message || 'حاول لاحقاً.');
+    await syncOwnedLevelsFromDB();
     renderTasks();
   }
 }
@@ -1198,7 +1216,7 @@ function go(p){
   document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on', b.dataset.p===p));
   window.scrollTo(0,0);
   if (p==='home') syncDepositSettingFromDB();
-  if (p==='tasks' || p==='vip') renderTasks();
+  if (p==='tasks' || p==='vip') { renderTasks(); syncOwnedLevelsFromDB().then(() => renderTasks()); }
   if (p==='team') { $('cp').textContent = T[L].copy; loadTeam(); }
   if (p==='admin' && CUR.isOwner) {
     $('aGate').hidden = true;
@@ -1388,12 +1406,44 @@ async function findBy(field, val){
   return data && data.length ? data[0] : null;
 }
 
+async function syncOwnedLevelsFromDB(){
+  if (!CUR.id) return;
+  try {
+    const { data, error } = await sb.from(TABLE)
+      .select('balance, vip, vip_level, owned_vip_levels, ref_code, vip0_unlocked')
+      .eq('id', CUR.id)
+      .limit(1);
+    if (error || !data || !data.length) return;
+    const row = data[0];
+    const dbArr = Array.isArray(row.owned_vip_levels)
+      ? row.owned_vip_levels.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n < VIP_PRICES.length)
+      : [];
+    const rawVipLvl = (row.vip_level !== null && row.vip_level !== undefined && row.vip_level !== '') ? Number(row.vip_level) : NaN;
+    if (dbArr.length === 0 && Number.isInteger(rawVipLvl) && rawVipLvl >= 1 && rawVipLvl < VIP_PRICES.length) {
+      dbArr.push(rawVipLvl);
+    }
+    const clean = [...new Set(dbArr)].sort((a, b) => a - b);
+    CUR.ownedLevels = clean;
+    CUR.vip = !!row.vip || clean.length > 0;
+    CUR.lvl = Number.isInteger(rawVipLvl) && rawVipLvl >= 1 ? rawVipLvl : (clean.length ? clean[clean.length - 1] : -1);
+    CUR.vip0_unlocked = row.vip0_unlocked === true || String(row.ref_code || '').includes('VIP0_UNLOCKED');
+    if (row.ref_code) CUR.ref_code = row.ref_code;
+    writeLocalOwnedVip(CUR.id, clean);
+    if (row.balance !== undefined && row.balance !== null) {
+      setBal(Math.round((Number(row.balance) || 0) * 1000) / 1000);
+    }
+  } catch (x) {}
+}
+
 async function enterAccount(acc, isNew=false){
   const bal = Math.round((Number(acc.balance) || 0) * 1000) / 1000;
   const rc = acc.ref_code || await mkCode(String(acc.id));
   const isOwner = checkOwner(acc);
-  const localOwned = readLocalOwnedVip(acc.id);
-  const ownedSet = new Set(localOwned);
+  const hasDbOwnedField = Array.isArray(acc.owned_vip_levels);
+  const dbOwned = hasDbOwnedField
+    ? acc.owned_vip_levels.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n < VIP_PRICES.length)
+    : [];
+  const ownedSet = new Set(hasDbOwnedField ? dbOwned : readLocalOwnedVip(acc.id));
   const rawVipLvl = (acc.vip_level !== null && acc.vip_level !== undefined && acc.vip_level !== '') ? Number(acc.vip_level) : NaN;
   const activeTagMatch = typeof acc.ref_code === 'string' ? acc.ref_code.match(/^ACTIVE_VIP:(\d+)$/) : null;
   const tagLvl = activeTagMatch ? Number(activeTagMatch[1]) : NaN;
@@ -1401,12 +1451,12 @@ async function enterAccount(acc, isNew=false){
   if (ownedSet.size === 0 && Number.isInteger(exactLvl) && exactLvl >= 1 && exactLvl < VIP_PRICES.length) {
     ownedSet.add(exactLvl);
   }
-  if (acc.vip && ownedSet.size === 0) {
+  if (!hasDbOwnedField && acc.vip && ownedSet.size === 0) {
     ownedSet.add(1);
   }
   const initialOwned = [...ownedSet].filter(n => Number.isInteger(n) && n >= 1 && n < VIP_PRICES.length).sort((a, b) => a - b);
   const parsedLvl = Number.isInteger(exactLvl) && exactLvl >= 1 ? exactLvl : (initialOwned.length ? initialOwned[initialOwned.length - 1] : -1);
-  if (initialOwned.length) writeLocalOwnedVip(acc.id, initialOwned);
+  writeLocalOwnedVip(acc.id, initialOwned);
   CUR = {
     id: acc.id,
     code: rc,
