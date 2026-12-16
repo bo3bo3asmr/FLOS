@@ -189,7 +189,7 @@ button.btn-trial-on{background:linear-gradient(135deg,#22C55E 0%,#15803D 100%);c
 <p class="hint">مستويات العضوية والأسعار بالدولار USDT. تفاصيل أي عوائد تخضع لشروط البرنامج ومراجعته القانونية والمالية.</p>
 <div id="vipLevels"></div><p id="vipMessage" class="err" role="status"></p></div>
 <div class="page" id="p-me"><h2 data-t="me"></h2>
-<div class="me"><strong id="meName"></strong><p><span data-t="bal"></span>: <span id="meBal" dir="ltr"></span> USDT</p>
+<div class="me"><strong id="meName"></strong><p class="hint">ID: <code id="meId">—</code></p><p><span data-t="bal"></span>: <span id="meBal" dir="ltr"></span> USDT</p>
 <button type="button" id="out" class="link">تسجيل الخروج</button></div></div>
 <div class="page" id="p-admin"><h2>لوحة التحكم</h2>
 <div class="card" id="aGate"><label for="aPw">كلمة سر لوحة التحكم</label><input id="aPw" type="password" dir="ltr"><p class="err" id="aErr"></p><button type="button" id="aGo">فتح اللوحة</button></div>
@@ -595,17 +595,13 @@ function markLevelOwned(level){
 
 function isLevelPurchased(level){
   if (level === 0) return hasVip0Access(CUR);
-  if (Array.isArray(CUR.ownedLevels) && CUR.ownedLevels.includes(level)) return true;
-  return Number(CUR.lvl) >= level;
+  return Array.isArray(CUR.ownedLevels) && CUR.ownedLevels.includes(Number(level));
 }
 
 function getPurchasedTaskLevels(){
   const levels = [];
   if (hasVip0Access(CUR)) levels.push(0);
   const ownedSet = new Set(Array.isArray(CUR.ownedLevels) ? CUR.ownedLevels : []);
-  if (Number(CUR.lvl) >= 1) {
-    for (let i = 1; i <= Number(CUR.lvl); i++) ownedSet.add(i);
-  }
   const sortedPaid = [...ownedSet].filter(l => Number.isInteger(l) && l >= 1 && l < VIP_PRICES.length).sort((a, b) => a - b);
   return levels.concat(sortedPaid);
 }
@@ -1232,7 +1228,7 @@ function showIn(name, bal, isNew, isOwner){
   document.querySelector('.brand').style.display='none';
   $('home').style.display='block';
   $('nav').style.display='grid';
-  NAME=name; setBal(bal);
+  NAME=name; if ($('meId')) $('meId').textContent = formatDisplayId(CUR.id); setBal(bal);
   applyOwnerUI(isOwner);
   go('home');
   if (isNew) { notes++; $('dot').hidden=false; }
@@ -1396,16 +1392,20 @@ async function enterAccount(acc, isNew=false){
   const bal = Math.round((Number(acc.balance) || 0) * 1000) / 1000;
   const rc = acc.ref_code || await mkCode(String(acc.id));
   const isOwner = checkOwner(acc);
-  const ownedSet = new Set(readLocalOwnedVip(acc.id));
+  const localOwned = readLocalOwnedVip(acc.id);
+  const ownedSet = new Set(localOwned);
   const rawVipLvl = (acc.vip_level !== null && acc.vip_level !== undefined && acc.vip_level !== '') ? Number(acc.vip_level) : NaN;
-  if (Number.isInteger(rawVipLvl) && rawVipLvl >= 1) {
-    for (let i = 1; i <= rawVipLvl; i++) ownedSet.add(i);
+  const activeTagMatch = typeof acc.ref_code === 'string' ? acc.ref_code.match(/^ACTIVE_VIP:(\d+)$/) : null;
+  const tagLvl = activeTagMatch ? Number(activeTagMatch[1]) : NaN;
+  const exactLvl = Number.isInteger(rawVipLvl) && rawVipLvl >= 1 ? rawVipLvl : (Number.isInteger(tagLvl) && tagLvl >= 1 ? tagLvl : NaN);
+  if (ownedSet.size === 0 && Number.isInteger(exactLvl) && exactLvl >= 1 && exactLvl < VIP_PRICES.length) {
+    ownedSet.add(exactLvl);
   }
   if (acc.vip && ownedSet.size === 0) {
     ownedSet.add(1);
   }
   const initialOwned = [...ownedSet].filter(n => Number.isInteger(n) && n >= 1 && n < VIP_PRICES.length).sort((a, b) => a - b);
-  const parsedLvl = initialOwned.length ? Math.max(...initialOwned) : (Number.isInteger(rawVipLvl) ? rawVipLvl : -1);
+  const parsedLvl = Number.isInteger(exactLvl) && exactLvl >= 1 ? exactLvl : (initialOwned.length ? initialOwned[initialOwned.length - 1] : -1);
   if (initialOwned.length) writeLocalOwnedVip(acc.id, initialOwned);
   CUR = {
     id: acc.id,
