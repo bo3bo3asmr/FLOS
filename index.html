@@ -421,9 +421,9 @@ const T = {
     dpTx:'Transaction hash',dTxHint:'Add it after depositing. The flos team will review it and add the balance to your account.',dBadTx:'Enter a valid transaction hash (starts with 0x, 66 characters)',
     dDup:'You already sent this hash',dSent:'Transaction hash sent. The flos team will review it',dRecent:'Your recent deposit requests',dN:'Deposit',dOkS:'Balance added',dRejS:'Rejected',dClosed:'Deposits are not available right now',
     tbT:'Daily team reward',tbRule:'When 10 of your team members are active (they unlocked tasks and watched an ad in the last 24 hours) you can collect 1 USDT once every 24 hours.',
-    tbBtn:'Collect today's reward',tbCnt:'Active members: ',tbWait:'Next reward in ',tbDone:'1 USDT was added to your balance',tbFail:'Could not collect. Try again.',adVisit:'Visit the product',adRule:'Stay on this page until the counter ends. If you leave, it starts over, and the reward is added only after the full view.',
-    tvT:'Your team's ad earnings',tvRule:'You earn 1 cent (0.01 USDT) for every ad that a member you invited directly watches to the end.',tvBtn:'Collect team earnings',
-    tvEarn:'Collected so far: ',tvPend:'Available now: ',tvDone:'Your team's ad earnings were added to your balance'}};
+    tbBtn:"Collect today's reward",tbCnt:'Active members: ',tbWait:'Next reward in ',tbDone:'1 USDT was added to your balance',tbFail:'Could not collect. Try again.',adVisit:'Visit the product',adRule:'Stay on this page until the counter ends. If you leave, it starts over, and the reward is added only after the full view.',
+    tvT:"Your team's ad earnings",tvRule:'You earn 1 cent (0.01 USDT) for every ad that a member you invited directly watches to the end.',tvBtn:'Collect team earnings',
+    tvEarn:'Collected so far: ',tvPend:'Available now: ',tvDone:"Your team's ad earnings were added to your balance"}};
 
 let CUR = {id:'', name:'', email:'', phone:'', code:'', bal:0, vip:false, lvl:-1, ownedLevels:[], lastAd:0, winStart:0, winCount:0, adViews:0, ref:null, isOwner:false};
 let DEPOSIT_OPEN = false;
@@ -987,12 +987,14 @@ async function loadAdminUsers(){
   try {
     const { data: users, error } = await sb.from(TABLE).select('id, first_name, balance, vip, ref_code, referred_by, created_at');
     if (error) throw error;
-    const list = (users || []).filter(u =>
-      u.first_name !== DP_FLAG_KEY &&
-      u.first_name !== ID_COUNTER_KEY &&
-      !String(u.first_name || '').startsWith(REQ_PREFIX_DEP) &&
-      !String(u.first_name || '').startsWith(REQ_PREFIX_WD)
-    );
+    const list = (users || []).filter(u => {
+      const fn = String(u.first_name || '');
+      const eh = String(u.email_hash || '');
+      if (!fn || fn === DP_FLAG_KEY || fn === ID_COUNTER_KEY) return false;
+      if (fn.startsWith(REQ_PREFIX_DEP) || fn.startsWith(REQ_PREFIX_WD)) return false;
+      if (eh.startsWith('flag:') || eh.startsWith('counter:') || eh.startsWith('req:')) return false;
+      return true;
+    });
     const vipCount = list.filter(u => !!u.vip).length;
     const totalBal = Math.round(list.reduce((s, u) => s + (Number(u.balance) || 0), 0) * 1000) / 1000;
     $('sU').textContent = String(list.length);
@@ -1013,7 +1015,7 @@ async function loadAdminUsers(){
       const trialTag = el('span', 'trial-badge' + (trialOpenForUser ? ' is-open' : ''), trialOpenForUser ? 'التجربة المجانية: مفتوحة' : 'التجربة المجانية: مقفلة');
       nameWrap.append(' ', trialTag);
 
-      const codeText = (typeof u.ref_code === 'string' && /^[A-Z0-9]{6}$/.test(u.ref_code.trim())) ? u.ref_code.trim() : '';
+      const codeMatch = typeof u.ref_code === 'string' ? u.ref_code.trim().match(/^([A-Z0-9]{6})(?:\||$)/) : null; const codeText = codeMatch ? codeMatch[1] : '';
       const sm = el('small', null, 'ID: ' + formatDisplayId(u.id) + (codeText ? ' • كود: ' + codeText : ''));
       const curB = Math.round((Number(u.balance) || 0) * 1000) / 1000;
       const balEl = el('b', null, curB.toFixed(3) + ' USDT');
@@ -1060,9 +1062,12 @@ async function loadAdminUsers(){
             p_enable: nextEnable
           });
           if (rpcErr) {
+            const existingCode = (typeof u.ref_code === 'string' && /^[A-Z0-9]{6}$/.test(u.ref_code.trim())) ? u.ref_code.trim() : '';
             const flagMarker = nextEnable ? 'VIP0_UNLOCKED' : 'VIP0_LOCKED';
-            const { error: upErr } = await sb.from(TABLE).update({ ref_code: flagMarker }).eq('id', u.id);
+            const nextRef = existingCode ? (nextEnable ? existingCode + '|VIP0_UNLOCKED' : existingCode) : flagMarker;
+            const { error: upErr } = await sb.from(TABLE).update({ ref_code: nextRef }).eq('id', u.id);
             if (upErr) throw upErr;
+            u.ref_code = nextRef;
           }
           if (String(u.id) === String(CUR.id)) {
             CUR.vip0_unlocked = nextEnable;
@@ -1492,10 +1497,40 @@ async function syncOwnedLevelsFromDB(){
   } catch (x) {}
 }
 
+async function syncOwnedLevelsFromDB(){
+  if (!CUR.id) return;
+  try {
+    const { data, error } = await sb.from(TABLE)
+      .select('balance, vip, vip_level, owned_vip_levels, ref_code, vip0_unlocked')
+      .eq('id', CUR.id)
+      .limit(1);
+    if (error || !data || !data.length) return;
+    const row = data[0];
+    const dbArr = Array.isArray(row.owned_vip_levels)
+      ? row.owned_vip_levels.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n < VIP_PRICES.length)
+      : [];
+    const rawVipLvl = (row.vip_level !== null && row.vip_level !== undefined && row.vip_level !== '') ? Number(row.vip_level) : NaN;
+    if (dbArr.length === 0 && Number.isInteger(rawVipLvl) && rawVipLvl >= 1 && rawVipLvl < VIP_PRICES.length) {
+      dbArr.push(rawVipLvl);
+    }
+    const localArr = readLocalOwnedVip(CUR.id);
+    const clean = [...new Set([...dbArr, ...localArr])].sort((a, b) => a - b);
+    CUR.ownedLevels = clean;
+    CUR.vip = !!row.vip || clean.length > 0;
+    CUR.lvl = Number.isInteger(rawVipLvl) && rawVipLvl >= 1 ? rawVipLvl : (clean.length ? clean[clean.length - 1] : -1);
+    CUR.vip0_unlocked = row.vip0_unlocked === true || String(row.ref_code || '').includes('VIP0_UNLOCKED');
+    if (row.ref_code) CUR.ref_code = row.ref_code;
+    writeLocalOwnedVip(CUR.id, clean);
+    if (row.balance !== undefined && row.balance !== null) {
+      setBal(Math.round((Number(row.balance) || 0) * 1000) / 1000);
+    }
+  } catch (x) {}
+}
+
 async function enterAccount(acc, isNew=false){
   const bal = Math.round((Number(acc.balance) || 0) * 1000) / 1000;
-  const isValidInviteCode = v => typeof v === 'string' && /^[A-Z0-9]{6}$/.test(v.trim());
-  const rc = isValidInviteCode(acc.ref_code) ? acc.ref_code.trim() : await mkCode(String(acc.id));
+  const isValidInviteCode = v => typeof v === 'string' && /^[A-Z0-9]{6}(?:\|VIP0_(?:UN)?LOCKED)?$/.test(v.trim());
+  const rcMatch = typeof acc.ref_code === 'string' ? acc.ref_code.trim().match(/^([A-Z0-9]{6})(?:\||$)/) : null; const rc = rcMatch ? rcMatch[1] : await mkCode(String(acc.id));
   const isOwner = checkOwner(acc);
   const hasDbOwnedField = Array.isArray(acc.owned_vip_levels);
   const dbOwned = hasDbOwnedField
@@ -1594,11 +1629,10 @@ async function getMaxExistingUserId(){
     const { data, error } = await sb.from(TABLE).select('id, balance, first_name');
     if (!error && Array.isArray(data)) {
       for (const row of data) {
-        if (row.first_name === DP_FLAG_KEY || row.first_name === ID_COUNTER_KEY) continue;
+        const fn = String(row.first_name || '');
+        if (fn === DP_FLAG_KEY || fn === ID_COUNTER_KEY || fn.startsWith(REQ_PREFIX_DEP) || fn.startsWith(REQ_PREFIX_WD)) continue;
         const nId = Number(row.id);
-        if (Number.isFinite(nId) && nId > maxId) maxId = nId;
-        const nBal = Number(row.balance);
-        if (Number.isFinite(nBal) && nBal > maxId) maxId = nBal;
+        if (Number.isFinite(nId) && nId >= ID_START && nId > maxId) maxId = nId;
       }
     }
   } catch (x) {}
@@ -1700,8 +1734,9 @@ $('f').addEventListener('submit', async e => {
   }
 });
 
-$('lf').addEventListener('submit', async e => {
-  e.preventDefault(); $('lmsg').textContent = '';
+async function handleLoginSubmit(e){
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  $('lmsg').textContent = '';
   const id = $('lid').value.trim(), pw = $('lpw').value;
   const okId = setErr('lid', id ? '' : 'أدخل رقم هاتفك أو بريدك');
   const okPw = setErr('lpw', pw ? '' : 'أدخل كلمة السر');
@@ -1731,7 +1766,9 @@ $('lf').addEventListener('submit', async e => {
   } finally {
     $('lbtn').disabled = false;
   }
-});
+}
+$('lf').addEventListener('submit', handleLoginSubmit);
+$('lbtn').addEventListener('click', handleLoginSubmit);
 
 restoreSession();
 syncDepositSettingFromDB();
