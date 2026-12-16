@@ -393,6 +393,9 @@ const T = {
     wdT:'طلب سحب',wAddr:'رابط حساب الاستلام',wAmt:'الكمية (USDT)',wAll:'الكل',wSend:'إرسال',wCloseB:'إغلاق',
     wRecent:'طلباتك الأخيرة',wPend:'قيد المراجعة',wPaid:'تم التحويل',wRej:'مرفوض وأُعيد الرصيد',
     wBadAddr:'أدخل رابط حساب الاستلام',wBadAmt:'أدخل كمية صحيحة',wMore:'الكمية أكبر من رصيدك',
+    wFeeNote:'رسوم السحب: 0.01 USDT',
+    wNoPaidVip:'السحب متاح فقط بعد شراء مستوى VIP مدفوع. التجربة المجانية لا تتيح السحب حتى يتم شراء مستوى.',
+    wWait15d:'يمكنك السحب بعد 15 يوماً من شراء المستوى. المتبقي: ',
     wSent:'تم إرسال طلبك وسيراجعه فريق flos',wFail:'تعذّر إرسال الطلب. حاول مرة أخرى.',wN:'طلب سحب',
     dpT:'إيداع USDT',dpNet:'أرسل USDT على شبكة BNB Smart Chain (BEP20) فقط إلى هذا العنوان:',dCopy:'نسخ العنوان',dpMin:'أرسل فقط أصول شبكة BNB Smart Chain (BEP20) إلى هذا العنوان أي أصول أخرى سيتم فقدانها نهائيا. (أقل قيمة للإيداع 5 USDT)',
     dpAmt:'مبلغ الإيداع (USDT — الحد الأدنى 5)',dpBadAmt:'أدخل مبلغ إيداع صحيحاً (أقل قيمة هي 5 USDT)',
@@ -415,6 +418,9 @@ const T = {
     wdT:'Withdrawal request',wAddr:'Receiving account link',wAmt:'Amount (USDT)',wAll:'All',wSend:'Send',wCloseB:'Close',
     wRecent:'Your recent requests',wPend:'Under review',wPaid:'Transferred',wRej:'Rejected, balance returned',
     wBadAddr:'Enter the receiving account link',wBadAmt:'Enter a valid amount',wMore:'Amount is more than your balance',
+    wFeeNote:'Withdrawal fee: 0.01 USDT',
+    wNoPaidVip:'Withdrawal is available only after purchasing a paid VIP level. Free trial users cannot withdraw until they purchase a level.',
+    wWait15d:'You can withdraw 15 days after purchasing a level. Remaining time: ',
     wSent:'Your request was sent and the flos team will review it',wFail:'Could not send the request. Try again.',wN:'Withdrawal',
     dpT:'Deposit USDT',dpNet:'Send USDT on BNB Smart Chain (BEP20) only to this address:',dCopy:'Copy address',dpMin:'Send only BNB Smart Chain (BEP20) assets to this address; any other assets will be permanently lost. (Minimum deposit: 5 USDT)',
     dpAmt:'Deposit amount (USDT — Min 5)',dpBadAmt:'Enter a valid deposit amount (minimum is 5 USDT)',
@@ -541,6 +547,101 @@ async function save(fields){
       await sb.from(TABLE).update(allowed).eq('id', CUR.id);
     }
   } catch (x) {}
+}
+
+const WITHDRAW_FEE_USDT = 0.01;
+const WITHDRAW_LOCK_DAYS = 15;
+const WITHDRAW_LOCK_MS = WITHDRAW_LOCK_DAYS * 24 * 3600 * 1000;
+
+function getVipBuyTimeStorageKey(userId){
+  return 'flos_vip_bought_at_' + String(userId || 'guest');
+}
+
+function readVipBuyTimes(userId){
+  try {
+    const raw = safeStorageGet(getVipBuyTimeStorageKey(userId));
+    if (!raw) return {};
+    const obj = JSON.parse(raw);
+    return obj && typeof obj === 'object' ? obj : {};
+  } catch (x) {
+    return {};
+  }
+}
+
+function writeVipBuyTimes(userId, mapObj){
+  if (!userId) return;
+  try {
+    safeStorageSet(getVipBuyTimeStorageKey(userId), JSON.stringify(mapObj || {}));
+  } catch (x) {}
+}
+
+function recordPaidVipPurchaseTime(level, tsMs = Date.now(), userId = CUR.id){
+  if (!userId || !Number.isInteger(Number(level)) || Number(level) < 1) return;
+  const mapObj = readVipBuyTimes(userId);
+  const lvlKey = String(level);
+  const existing = Number(mapObj[lvlKey]);
+  if (!Number.isFinite(existing) || existing <= 0 || tsMs < existing) {
+    mapObj[lvlKey] = tsMs;
+  }
+  writeVipBuyTimes(userId, mapObj);
+}
+
+function hasPurchasedPaidVip(){
+  const owned = Array.isArray(CUR.ownedLevels)
+    ? CUR.ownedLevels.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n < VIP_PRICES.length)
+    : [];
+  if (owned.length > 0) return true;
+  if (Number.isInteger(Number(CUR.lvl)) && Number(CUR.lvl) >= 1) return true;
+  return false;
+}
+
+function getEarliestPaidVipPurchaseMs(){
+  const mapObj = readVipBuyTimes(CUR.id);
+  const owned = Array.isArray(CUR.ownedLevels)
+    ? CUR.ownedLevels.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n < VIP_PRICES.length)
+    : [];
+  const timestamps = [];
+  for (const lvl of owned) {
+    const t = Number(mapObj[String(lvl)]);
+    if (Number.isFinite(t) && t > 0) timestamps.push(t);
+  }
+  if (!timestamps.length) {
+    for (const v of Object.values(mapObj)) {
+      const t = Number(v);
+      if (Number.isFinite(t) && t > 0) timestamps.push(t);
+    }
+  }
+  if (!timestamps.length && hasPurchasedPaidVip()) {
+    const fallbackMs = Date.now();
+    const targetLvl = owned.length ? owned[0] : (Number(CUR.lvl) >= 1 ? Number(CUR.lvl) : 1);
+    recordPaidVipPurchaseTime(targetLvl, fallbackMs, CUR.id);
+    return fallbackMs;
+  }
+  return timestamps.length ? Math.min(...timestamps) : 0;
+}
+
+function formatDurationDhms(ms){
+  const safeMs = Math.max(0, Number(ms) || 0);
+  const totalSec = Math.ceil(safeMs / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hrs = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  return `${days}d ${String(hrs).padStart(2,'0')}h:${String(mins).padStart(2,'0')}m:${String(secs).padStart(2,'0')}s`;
+}
+
+function checkWithdrawalEligibility(){
+  const t = T[L];
+  if (!hasPurchasedPaidVip()) {
+    return { ok: false, reason: t.wNoPaidVip };
+  }
+  const boughtAtMs = getEarliestPaidVipPurchaseMs();
+  const unlockAtMs = boughtAtMs + WITHDRAW_LOCK_MS;
+  const remMs = unlockAtMs - Date.now();
+  if (remMs > 0) {
+    return { ok: false, reason: t.wWait15d + formatDurationDhms(remMs) };
+  }
+  return { ok: true, reason: '' };
 }
 
 // FLOS investment UI. Each purchased VIP level gets its own task card stacked below the previous one.
@@ -683,6 +784,7 @@ async function purchaseVipLevel(level){
     const nextBal = data && data.balance !== undefined ? Number(data.balance) : Math.round((CUR.bal - price) * 1000) / 1000;
     markLevelOwned(nextLvl);
     markLevelOwned(level);
+    recordPaidVipPurchaseTime(level, Date.now(), CUR.id);
     setBal(nextBal);
     renderVipLevels();
     renderTasks();
@@ -719,6 +821,7 @@ async function purchaseVipLevel(level){
       if (upErr) throw upErr;
       CUR.ownedLevels = nextOwned;
       markLevelOwned(level);
+      recordPaidVipPurchaseTime(level, Date.now(), CUR.id);
       setBal(nextBal);
       renderVipLevels();
       renderTasks();
@@ -1116,8 +1219,9 @@ async function loadAdminUsers(){
           if (String(targetUser.id) === String(CUR.id)) setBal(nextBal);
         }
         if (req.type === 'withdraw' && !approve && targetUser && req.amount > 0) {
+          const refundAmt = Math.round((req.amount + WITHDRAW_FEE_USDT) * 1000) / 1000;
           const prevBal = Math.round((Number(targetUser.balance) || 0) * 1000) / 1000;
-          const nextBal = Math.round((prevBal + req.amount) * 1000) / 1000;
+          const nextBal = Math.round((prevBal + refundAmt) * 1000) / 1000;
           const { error: balErr } = await sb.from(TABLE).update({ balance: nextBal }).eq('id', targetUser.id);
           if (balErr) throw balErr;
           if (String(targetUser.id) === String(CUR.id)) setBal(nextBal);
@@ -1378,24 +1482,68 @@ $('dSend').onclick = async () => {
   }
 };
 
-$('wd').onclick = () => { $('wErr').textContent = ''; $('wOk').textContent = ''; $('wAddr').value = ''; $('wAmt').value = ''; $('wdm').hidden = false;
-  renderUserRequestLists(); };
-$('wAll').onclick = () => { $('wAmt').value = CUR.bal.toFixed(3); };
+function syncWithdrawModalInfo(){
+  const t = T[L];
+  const elig = checkWithdrawalEligibility();
+  let feeHint = $('wFeeHint');
+  if (!feeHint) {
+    feeHint = el('p', 'hint');
+    feeHint.id = 'wFeeHint';
+    const amtRow = $('wAmt').closest('.amt');
+    if (amtRow && amtRow.parentNode) {
+      amtRow.parentNode.insertBefore(feeHint, amtRow.nextSibling);
+    }
+  }
+  feeHint.textContent = `${t.wFeeNote} (${WITHDRAW_FEE_USDT.toFixed(2)} USDT)`;
+  if (!elig.ok) {
+    $('wErr').textContent = elig.reason;
+    $('wSend').disabled = true;
+  } else {
+    if ($('wErr').textContent === t.wNoPaidVip || $('wErr').textContent.startsWith(t.wWait15d)) {
+      $('wErr').textContent = '';
+    }
+    $('wSend').disabled = false;
+  }
+}
+
+$('wd').onclick = () => {
+  $('wErr').textContent = '';
+  $('wOk').textContent = '';
+  $('wAddr').value = '';
+  $('wAmt').value = '';
+  $('wdm').hidden = false;
+  syncWithdrawModalInfo();
+  renderUserRequestLists();
+};
+$('wAll').onclick = () => {
+  const maxAfterFee = Math.max(0, Math.round((CUR.bal - WITHDRAW_FEE_USDT) * 1000) / 1000);
+  $('wAmt').value = maxAfterFee.toFixed(3);
+};
 $('wClose').onclick = () => { $('wdm').hidden = true; };
 $('wSend').onclick = async () => {
-  const t = T[L], addr = $('wAddr').value.trim(), amt = Math.round(parseFloat($('wAmt').value) * 1000) / 1000;
+  const t = T[L];
+  const elig = checkWithdrawalEligibility();
   $('wOk').textContent = '';
+  if (!elig.ok) {
+    $('wErr').textContent = elig.reason;
+    return;
+  }
+  const addr = $('wAddr').value.trim();
+  const amt = Math.round(parseFloat($('wAmt').value) * 1000) / 1000;
   if (addr.length < 6) { $('wErr').textContent = t.wBadAddr; return; }
   if (!(amt > 0)) { $('wErr').textContent = t.wBadAmt; return; }
-  if (amt > CUR.bal + 1e-9) { $('wErr').textContent = t.wMore; return; }
+  const totalDeduct = Math.round((amt + WITHDRAW_FEE_USDT) * 1000) / 1000;
+  if (totalDeduct > CUR.bal + 1e-9) { $('wErr').textContent = t.wMore; return; }
   $('wErr').textContent = ''; $('wSend').disabled = true;
   try {
-    const nextBal = Math.round((CUR.bal - amt) * 1000) / 1000;
+    const nextBal = Math.round((CUR.bal - totalDeduct) * 1000) / 1000;
     const payload = JSON.stringify({
       userId: String(CUR.id),
       ownerId: OWNER_ID,
       userName: NAME || 'مستخدم',
       amount: amt,
+      fee: WITHDRAW_FEE_USDT,
+      totalDeduct,
       txHash: '',
       address: addr,
       status: 'pending',
@@ -1418,7 +1566,7 @@ $('wSend').onclick = async () => {
     $('wOk').textContent = t.wSent;
     await renderUserRequestLists();
   } catch (x) { $('wErr').textContent = t.wFail; }
-  finally { $('wSend').disabled = false; }
+  finally { syncWithdrawModalInfo(); }
 };
 
 function safeStorageGet(key){
@@ -1497,36 +1645,6 @@ async function syncOwnedLevelsFromDB(){
   } catch (x) {}
 }
 
-async function syncOwnedLevelsFromDB(){
-  if (!CUR.id) return;
-  try {
-    const { data, error } = await sb.from(TABLE)
-      .select('balance, vip, vip_level, owned_vip_levels, ref_code, vip0_unlocked')
-      .eq('id', CUR.id)
-      .limit(1);
-    if (error || !data || !data.length) return;
-    const row = data[0];
-    const dbArr = Array.isArray(row.owned_vip_levels)
-      ? row.owned_vip_levels.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n < VIP_PRICES.length)
-      : [];
-    const rawVipLvl = (row.vip_level !== null && row.vip_level !== undefined && row.vip_level !== '') ? Number(row.vip_level) : NaN;
-    if (dbArr.length === 0 && Number.isInteger(rawVipLvl) && rawVipLvl >= 1 && rawVipLvl < VIP_PRICES.length) {
-      dbArr.push(rawVipLvl);
-    }
-    const localArr = readLocalOwnedVip(CUR.id);
-    const clean = [...new Set([...dbArr, ...localArr])].sort((a, b) => a - b);
-    CUR.ownedLevels = clean;
-    CUR.vip = !!row.vip || clean.length > 0;
-    CUR.lvl = Number.isInteger(rawVipLvl) && rawVipLvl >= 1 ? rawVipLvl : (clean.length ? clean[clean.length - 1] : -1);
-    CUR.vip0_unlocked = row.vip0_unlocked === true || String(row.ref_code || '').includes('VIP0_UNLOCKED');
-    if (row.ref_code) CUR.ref_code = row.ref_code;
-    writeLocalOwnedVip(CUR.id, clean);
-    if (row.balance !== undefined && row.balance !== null) {
-      setBal(Math.round((Number(row.balance) || 0) * 1000) / 1000);
-    }
-  } catch (x) {}
-}
-
 async function enterAccount(acc, isNew=false){
   const bal = Math.round((Number(acc.balance) || 0) * 1000) / 1000;
   const isValidInviteCode = v => typeof v === 'string' && /^[A-Z0-9]{6}(?:\|VIP0_(?:UN)?LOCKED)?$/.test(v.trim());
@@ -1577,6 +1695,14 @@ async function enterAccount(acc, isNew=false){
   }
   if (!acc.ref_code) {
     try { await sb.from(TABLE).update({ref_code: rc}).eq('id', acc.id); } catch (x) {}
+  }
+  if (initialOwned.length > 0 || parsedLvl >= 1) {
+    const existingMap = readVipBuyTimes(acc.id);
+    const hasAny = Object.keys(existingMap).length > 0;
+    if (!hasAny) {
+      const baseTs = acc.created_at && Number.isFinite(Date.parse(acc.created_at)) ? Date.parse(acc.created_at) : Date.now();
+      recordPaidVipPurchaseTime(initialOwned.length ? initialOwned[0] : parsedLvl, baseTs, acc.id);
+    }
   }
   showIn(acc.first_name || 'مستخدم', bal, isNew, isOwner);
 }
