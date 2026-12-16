@@ -277,6 +277,7 @@ const ID_COUNTER_KEY = "__FLOS_ID_COUNTER__";
 let ID_COUNTER_ROW = null;
 const REQ_PREFIX_DEP = "__FLOS_REQ_DEP__";
 const REQ_PREFIX_WD = "__FLOS_REQ_WD__";
+const VIP_LOCK_PREFIX = "__FLOS_VIP_LOCK__";
 
 function parseReqPayload(row){
   try {
@@ -553,37 +554,195 @@ const WITHDRAW_FEE_USDT = 0.01;
 const WITHDRAW_LOCK_DAYS = 15;
 const WITHDRAW_LOCK_MS = WITHDRAW_LOCK_DAYS * 24 * 3600 * 1000;
 
+let DB_VIP_BUY_TIMES = {}; // { [userId]: { [level]: tsMs } }
+let DB_VIP_LOCK_ROWS = {}; // { [userId]: rowObj }
+
 function getVipBuyTimeStorageKey(userId){
   return 'flos_vip_bought_at_' + String(userId || 'guest');
 }
 
 function readVipBuyTimes(userId){
+  const uid = String(userId || 'guest');
+  const merged = {};
   try {
-    const raw = safeStorageGet(getVipBuyTimeStorageKey(userId));
-    if (!raw) return {};
-    const obj = JSON.parse(raw);
-    return obj && typeof obj === 'object' ? obj : {};
-  } catch (x) {
-    return {};
+    const raw = safeStorageGet(getVipBuyTimeStorageKey(uid));
+    if (raw) {
+      const obj = JSON.parse(raw);
+      if (obj && typeof obj === 'object') {
+        for (const [k, v] of Object.entries(obj)) {
+          const t = Number(v);
+          if (Number.isFinite(t) && t > 0) merged[String(k)] = t;
+        }
+      }
+    }
+  } catch (x) {}
+  const dbMap = DB_VIP_BUY_TIMES[uid];
+  if (dbMap && typeof dbMap === 'object') {
+    for (const [k, v] of Object.entries(dbMap)) {
+      const t = Number(v);
+      if (Number.isFinite(t) && t > 0) {
+        if (!merged[String(k)] || t < merged[String(k)]) {
+          merged[String(k)] = t;
+        }
+      }
+    }
   }
+  return merged;
 }
 
 function writeVipBuyTimes(userId, mapObj){
   if (!userId) return;
+  const uid = String(userId);
   try {
-    safeStorageSet(getVipBuyTimeStorageKey(userId), JSON.stringify(mapObj || {}));
+    safeStorageSet(getVipBuyTimeStorageKey(uid), JSON.stringify(mapObj || {}));
   } catch (x) {}
 }
 
-function recordPaidVipPurchaseTime(level, tsMs = Date.now(), userId = CUR.id){
-  if (!userId || !Number.isInteger(Number(level)) || Number(level) < 1) return;
-  const mapObj = readVipBuyTimes(userId);
-  const lvlKey = String(level);
-  const existing = Number(mapObj[lvlKey]);
-  if (!Number.isFinite(existing) || existing <= 0 || tsMs < existing) {
-    mapObj[lvlKey] = tsMs;
+async function syncVipLockFromDB(userId = CUR.id){
+  if (!userId) return {};
+  const uid = String(userId);
+  try {
+    const { data: rpcData, error: rpcErr } = await sb.rpc('flos_get_vip_lock', {
+      p_user_id: uid
+    });
+    if (!rpcErr && rpcData) {
+      const parsedLevels = {};
+      const srcLevels = (rpcData.levels && typeof rpcData.levels === 'object') ? rpcData.levels : (typeof rpcData === 'object' ? rpcData : {});
+      for (const [k, v] of Object.entries(srcLevels)) {
+        const t = Number(v);
+        if (Number.isFinite(t) && t > 0) parsedLevels[String(k)] = t;
+      }
+      const earliest = Number(rpcData.earliest_ms || rpcData.earliestMs || 0);
+      if (!Object.keys(parsedLevels).length && Number.isFinite(earliest) && earliest > 0) {
+        parsedLevels['1'] = earliest;
+      }
+      if (Object.keys(parsedLevels).length) {
+        const combined = { ...readVipBuyTimes(uid), ...parsedLevels };
+        DB_VIP_BUY_TIMES[uid] = combined;
+        writeVipBuyTimes(uid, combined);
+        return combined;
+      }
+    }
+  } catch (x) {}
+
+  const lockName = VIP_LOCK_PREFIX + uid;
+  try {
+    const { data, error } = await sb.from(TABLE)
+      .select('id, first_name, balance, ref_code')
+      .eq('first_name', lockName)
+      .order('id', { ascending: true })
+      .limit(1);
+    if (!error && Array.isArray(data) && data.length) {
+      const row = data[0];
+      DB_VIP_LOCK_ROWS[uid] = row;
+      let parsedLevels = {};
+      try {
+        const obj = JSON.parse(String(row.ref_code || '{}'));
+        if (obj && obj.levels && typeof obj.levels === 'object') {
+          for (const [k, v] of Object.entries(obj.levels)) {
+            const t = Number(v);
+            if (Number.isFinite(t) && t > 0) parsedLevels[String(k)] = t;
+          }
+        }
+      } catch (x) {}
+      const balTs = Number(row.balance);
+      if (Number.isFinite(balTs) && balTs > 0 && !Object.keys(parsedLevels).length) {
+        parsedLevels['1'] = balTs;
+      }
+      const combined = { ...readVipBuyTimes(uid), ...parsedLevels };
+      DB_VIP_BUY_TIMES[uid] = combined;
+      writeVipBuyTimes(uid, combined);
+      return combined;
+    }
+  } catch (x) {}
+  return readVipBuyTimes(uid);
+}
+
+async function persistVipLockToDB(userId, mapObj){
+  if (!userId) return;
+  const uid = String(userId);
+  const lockName = VIP_LOCK_PREFIX + uid;
+  const cleanLevels = {};
+  for (const [k, v] of Object.entries(mapObj || {})) {
+    const t = Number(v);
+    if (Number.isFinite(t) && t > 0) cleanLevels[String(k)] = t;
   }
-  writeVipBuyTimes(userId, mapObj);
+  const vals = Object.values(cleanLevels);
+  const earliestMs = vals.length ? Math.min(...vals) : Date.now();
+  const payload = JSON.stringify({
+    userId: uid,
+    earliestMs,
+    levels: cleanLevels,
+    updatedAt: new Date().toISOString()
+  });
+  try {
+    let row = DB_VIP_LOCK_ROWS[uid];
+    if (!row) {
+      const { data: found } = await sb.from(TABLE)
+        .select('id, first_name, balance, ref_code')
+        .eq('first_name', lockName)
+        .limit(1);
+      if (found && found.length) row = found[0];
+    }
+    if (row && row.id != null) {
+      const { data: updated, error } = await sb.from(TABLE)
+        .update({ ref_code: payload, balance: earliestMs })
+        .eq('id', row.id)
+        .select()
+        .single();
+      if (!error && updated) DB_VIP_LOCK_ROWS[uid] = updated;
+    } else {
+      const { data: inserted, error } = await sb.from(TABLE)
+        .insert([{
+          email_hash: 'lock:vip15d:' + uid,
+          phone_hash: 'lock:vip15d:' + uid,
+          first_name: lockName,
+          password_hash: 'disabled',
+          balance: earliestMs,
+          ref_code: payload,
+          referred_by: uid,
+          vip: false
+        }])
+        .select()
+        .single();
+      if (!error && inserted) DB_VIP_LOCK_ROWS[uid] = inserted;
+    }
+  } catch (x) {}
+}
+
+async function recordPaidVipPurchaseTime(level, tsMs = Date.now(), userId = CUR.id){
+  if (!userId || !Number.isInteger(Number(level)) || Number(level) < 1) return;
+  const uid = String(userId);
+  const lvlNum = Number(level);
+  const safeTs = Math.floor(Number(tsMs) || Date.now());
+  const mapObj = readVipBuyTimes(uid);
+  const lvlKey = String(lvlNum);
+  const existing = Number(mapObj[lvlKey]);
+  if (!Number.isFinite(existing) || existing <= 0 || safeTs < existing) {
+    mapObj[lvlKey] = safeTs;
+  }
+  DB_VIP_BUY_TIMES[uid] = mapObj;
+  writeVipBuyTimes(uid, mapObj);
+  try {
+    const { data, error } = await sb.rpc('flos_record_vip_lock', {
+      p_user_id: uid,
+      p_level: lvlNum,
+      p_bought_at_ms: safeTs
+    });
+    if (!error && data) {
+      if (data.levels && typeof data.levels === 'object') {
+        const synced = { ...mapObj };
+        for (const [k, v] of Object.entries(data.levels)) {
+          const t = Number(v);
+          if (Number.isFinite(t) && t > 0) synced[String(k)] = t;
+        }
+        DB_VIP_BUY_TIMES[uid] = synced;
+        writeVipBuyTimes(uid, synced);
+      }
+      return;
+    }
+  } catch (x) {}
+  await persistVipLockToDB(uid, mapObj);
 }
 
 function hasPurchasedPaidVip(){
@@ -1093,7 +1252,7 @@ async function loadAdminUsers(){
     const list = (users || []).filter(u => {
       const fn = String(u.first_name || '');
       const eh = String(u.email_hash || '');
-      if (!fn || fn === DP_FLAG_KEY || fn === ID_COUNTER_KEY) return false;
+      if (!fn || fn === DP_FLAG_KEY || fn === ID_COUNTER_KEY || fn.startsWith(VIP_LOCK_PREFIX)) return false;
       if (fn.startsWith(REQ_PREFIX_DEP) || fn.startsWith(REQ_PREFIX_WD)) return false;
       if (eh.startsWith('flag:') || eh.startsWith('counter:') || eh.startsWith('req:')) return false;
       return true;
@@ -1506,12 +1665,14 @@ function syncWithdrawModalInfo(){
   }
 }
 
-$('wd').onclick = () => {
+$('wd').onclick = async () => {
   $('wErr').textContent = '';
   $('wOk').textContent = '';
   $('wAddr').value = '';
   $('wAmt').value = '';
   $('wdm').hidden = false;
+  syncWithdrawModalInfo();
+  await syncVipLockFromDB(CUR.id);
   syncWithdrawModalInfo();
   renderUserRequestLists();
 };
@@ -1697,11 +1858,12 @@ async function enterAccount(acc, isNew=false){
     try { await sb.from(TABLE).update({ref_code: rc}).eq('id', acc.id); } catch (x) {}
   }
   if (initialOwned.length > 0 || parsedLvl >= 1) {
+    await syncVipLockFromDB(acc.id);
     const existingMap = readVipBuyTimes(acc.id);
     const hasAny = Object.keys(existingMap).length > 0;
     if (!hasAny) {
       const baseTs = acc.created_at && Number.isFinite(Date.parse(acc.created_at)) ? Date.parse(acc.created_at) : Date.now();
-      recordPaidVipPurchaseTime(initialOwned.length ? initialOwned[0] : parsedLvl, baseTs, acc.id);
+      await recordPaidVipPurchaseTime(initialOwned.length ? initialOwned[0] : parsedLvl, baseTs, acc.id);
     }
   }
   showIn(acc.first_name || 'مستخدم', bal, isNew, isOwner);
@@ -1756,7 +1918,7 @@ async function getMaxExistingUserId(){
     if (!error && Array.isArray(data)) {
       for (const row of data) {
         const fn = String(row.first_name || '');
-        if (fn === DP_FLAG_KEY || fn === ID_COUNTER_KEY || fn.startsWith(REQ_PREFIX_DEP) || fn.startsWith(REQ_PREFIX_WD)) continue;
+        if (fn === DP_FLAG_KEY || fn === ID_COUNTER_KEY || fn.startsWith(REQ_PREFIX_DEP) || fn.startsWith(REQ_PREFIX_WD) || fn.startsWith(VIP_LOCK_PREFIX)) continue;
         const nId = Number(row.id);
         if (Number.isFinite(nId) && nId >= ID_START && nId > maxId) maxId = nId;
       }
